@@ -1,0 +1,11 @@
+# конфигурация с паролями БД (раздел 13.1, 11.8 спецификации)
+src/config.php
+
+# логи и служебные файлы
+storage/logs/*
+!storage/logs/.gitkeep
+*.log
+
+# системы
+Thumbs.db
+.DS_Store

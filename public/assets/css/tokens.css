@@ -1,0 +1,37 @@
+/* «Опора» — дизайн-токены (раздел 7.2–7.4). Золотая кнопка всегда с тёмно-зелёным текстом. */
+:root {
+    /* палитра из макетов */
+    --ink-900: #232B28;        /* тёмно-зелёный: сайдбар, основной текст */
+    --ink-800: #34463B;        /* глубокий зелёный: герой, акцентные панели */
+    --bg-page: #F6F4F0;        /* кремовый фон */
+    --bg-card: #FFFFFF;        /* карточки, поля */
+    --accent: #E2C183;         /* золотой акцент: кнопки, активные пункты */
+    --accent-soft: #F6EDD8;    /* светло-золотой: бейджи, подсветка */
+    --beige: #EDE6D8;          /* карточка встречи, нейтральные блоки */
+    --line: #E6E6E1;           /* границы, разделители */
+    --text-muted: #778077;     /* подписи, второстепенный текст */
+    --success: #3F6B4F;        /* правильный ответ, статус «Активен» */
+    --success-bg: #E9F2E8;     /* плашка правильного ответа */
+    --danger: #B3261E;         /* неправильный ответ, ошибки */
+    --danger-bg: #F7E3E1;      /* плашка ошибки */
+
+    /* типографика: заголовки Manrope, текст Inter */
+    --font-head: "Manrope", system-ui, -apple-system, "Segoe UI", sans-serif;
+    --font-text: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+    --fs-h1: 40px;  --lh-h1: 48px;
+    --fs-h2: 32px;  --lh-h2: 40px;
+    --fs-h3: 24px;  --lh-h3: 32px;
+    --fs-text: 16px; --lh-text: 24px;
+    --fs-small: 14px; --lh-small: 20px;
+    --fs-caption: 12px; --lh-caption: 16px;
+
+    /* сетка и компоненты */
+    --sidebar-w: 280px;
+    --topbar-h: 72px;
+    --content-max: 1280px;
+    --content-pad: 32px;
+    --radius-card: 16px;
+    --radius-btn: 10px;
+    --btn-h: 46px;
+    --card-pad: 24px;
+}

@@ -1,0 +1,44 @@
+<h1>Все материалы</h1>
+<p style="color:var(--text-muted)">Администратор видит и редактирует всё; вопросы заблокированного теста — только для чтения (FR-ADMIN-8).</p>
+
+<h3 style="font-size:16px;margin-top:18px">Уроки</h3>
+<div class="card">
+    <div class="table-wrap"><table>
+        <thead><tr><th>№</th><th>Название</th><th>Автор</th><th>Статус</th><th></th></tr></thead>
+        <tbody>
+        <?php foreach ($lessons as $l): ?>
+            <tr>
+                <td><?= (int) $l['sort_order'] ?></td>
+                <td style="font-weight:600"><?= e($l['title']) ?></td>
+                <td><?= e($l['author_name']) ?></td>
+                <td><span class="badge <?= $l['is_published'] ? 'badge-success' : 'badge-muted' ?>"><?= $l['is_published'] ? 'Опубликован' : 'Черновик' ?></span></td>
+                <td><a class="btn btn-ghost btn-sm" href="<?= e(url('teacher/lesson_edit.php?id=' . $l['id'])) ?>">Открыть</a></td>
+            </tr>
+        <?php endforeach; ?>
+        </tbody>
+    </table></div>
+</div>
+
+<h3 style="font-size:16px;margin-top:20px">Тесты</h3>
+<div class="card">
+    <div class="table-wrap"><table>
+        <thead><tr><th>Тест</th><th>Тип</th><th>Версия</th><th>Вопросов</th><th>Автор</th><th>Статус</th><th></th></tr></thead>
+        <tbody>
+        <?php foreach ($tests as $t): ?>
+            <tr>
+                <td style="font-weight:600"><?= e($t['title']) ?><?= $t['lesson_id'] ? '<div style="font-size:12px;color:var(--text-muted)">к уроку «' . e($t['lesson_title']) . '»</div>' : '' ?></td>
+                <td><span class="badge"><?= $t['kind'] === 'control' ? 'Контрольный' : 'Самоконтроль' ?></span></td>
+                <td>v<?= (int) $t['version'] ?></td>
+                <td><?= (int) $t['questions'] ?></td>
+                <td><?= e($t['author_name']) ?></td>
+                <td>
+                    <?php if ($t['locked_at']): ?><span class="badge badge-danger">Заблокирован</span>
+                    <?php elseif ($t['is_published']): ?><span class="badge badge-success">Опубликован</span>
+                    <?php else: ?><span class="badge badge-muted">Черновик</span><?php endif; ?>
+                </td>
+                <td><a class="btn btn-ghost btn-sm" href="<?= e(url('teacher/test_edit.php?id=' . $t['id'])) ?>">Открыть</a></td>
+            </tr>
+        <?php endforeach; ?>
+        </tbody>
+    </table></div>
+</div>

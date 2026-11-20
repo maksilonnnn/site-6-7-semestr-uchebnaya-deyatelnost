@@ -1,0 +1,1083 @@
+<?php
+/**
+ * «Опора» — набор тестов (мини-раннер без внешних зависимостей).
+ *
+ * Покрывает критерии приёмки раздела 15 спецификации:
+ * 15.1 аутентификация, 15.2 ученик, 15.3 преподаватель, 15.4 администратор,
+ * 15.5 технические (SQL/XSS/CSRF/права).
+ *
+ * Запуск: php tests/run-tests.php [--http=http://127.0.0.1:8080]
+ * Код возврата 0 — все тесты зелёные.
+ */
+
+declare(strict_types=1);
+
+require __DIR__ . '/bootstrap.php';
+
+$GLOBALS['__BASE'] = 'http://127.0.0.1:8080';
+foreach ($_SERVER['argv'] ?? [] as $arg) {
+    if (str_starts_with($arg, '--http=')) {
+        $GLOBALS['__BASE'] = substr($arg, 7);
+    }
+}
+
+// ---------------------------------------------------------------- раннер
+$GLOBALS['__PASS'] = 0;
+$GLOBALS['__FAIL'] = 0;
+$GLOBALS['__FAILED'] = [];
+
+function t(string $name, callable $fn): void
+{
+    echo '  ' . $name . ' ';
+    try {
+        $fn();
+        echo "\033[32mOK\033[0m\n";
+        $GLOBALS['__PASS']++;
+    } catch (Throwable $ex) {
+        echo "\033[31mFAIL\033[0m\n";
+        echo '      ↳ ' . $ex->getMessage() . ' (' . basename($ex->getFile()) . ':' . $ex->getLine() . ")\n";
+        $GLOBALS['__FAIL']++;
+        $GLOBALS['__FAILED'][] = $name;
+    }
+}
+
+function assert_true(mixed $cond, string $message = 'условие ложно'): void
+{
+    if (!$cond) {
+        throw new RuntimeException($message);
+    }
+}
+
+function assert_same(mixed $expected, mixed $actual, string $message = ''): void
+{
+    if ($expected !== $actual) {
+        throw new RuntimeException(($message ?: 'значение не совпадает') . ' — ожидалось ' . var_export($expected, true) . ', получено ' . var_export($actual, true));
+    }
+}
+
+function assert_contains(string $haystack, string $needle, string $message = ''): void
+{
+    if (!str_contains($haystack, $needle)) {
+        throw new RuntimeException(($message ?: "в строке не найдено: ") . substr($needle, 0, 80));
+    }
+}
+
+function assert_not_contains(string $haystack, string $needle, string $message = ''): void
+{
+    if (str_contains($haystack, $needle)) {
+        throw new RuntimeException(($message ?: 'в строке найдено лишнее: ') . substr($needle, 0, 80));
+    }
+}
+
+/** Секция тестов. */
+function section(string $title): void
+{
+    echo "\n== $title ==\n";
+}
+
+/** Уникальный email для тестов. */
+function uniq_email(string $prefix = 't'): string
+{
+    return $prefix . bin2hex(random_bytes(4)) . '@test.opora.local';
+}
+
+/** Очистка после тестов, чтобы не ломать seed-фикстуры. */
+function cleanup(string $sql, array $params = []): void
+{
+    test_db()->prepare($sql)->execute($params);
+}
+
+/**
+ * Полный сброс seed-фикстур: удаляет всё, что могло остаться от предыдущих
+ * прогонов (в том числе аварийных), и восстанавливает seed-состояние.
+ */
+function fixtures_reset(): void
+{
+    // созданные тестами пользователи (seed: id 1..53)
+    cleanup('DELETE FROM attempt_answers WHERE attempt_id IN (SELECT id FROM test_attempts WHERE id > 3 OR student_id > 53)');
+    cleanup('DELETE FROM test_attempts WHERE id > 3 OR student_id > 53');
+    cleanup('DELETE FROM lesson_progress WHERE student_id > 53 OR (student_id = ? AND lesson_id = 2)', [$GLOBALS['VOLKOVA']]);
+    cleanup('UPDATE lesson_progress SET status = "in_progress", completed_at = NULL WHERE student_id = 4 AND lesson_id = 3');
+    cleanup('DELETE FROM grades WHERE student_id > 53 OR (student_id = 4 AND topic_id = 1)');
+    cleanup('UPDATE grades SET value = 5 WHERE student_id = 4 AND test_id = 1');
+    cleanup('UPDATE grades SET value = 4 WHERE student_id = 4 AND test_id = 2');
+    cleanup('DELETE FROM users WHERE id > 53');
+    // версии тестов, созданные тестами (seed: id 1..8)
+    cleanup('DELETE FROM answer_options WHERE question_id IN (SELECT id FROM questions WHERE test_id > 8)');
+    cleanup('DELETE FROM questions WHERE test_id > 8');
+    cleanup('DELETE FROM test_assignments WHERE test_id > 8 OR id > 2');
+    cleanup('DELETE FROM tests WHERE id > 8');
+    cleanup('UPDATE tests SET is_current = 0, is_published = 0 WHERE id = 2');
+    cleanup('UPDATE tests SET is_current = 1, is_published = 1 WHERE id = 3');
+    cleanup('UPDATE tests SET is_current = 1 WHERE id = 8');
+    cleanup('UPDATE tests SET locked_at = DATE_SUB(NOW(), INTERVAL 6 DAY) WHERE id = 2');
+    cleanup('UPDATE tests SET locked_at = NULL WHERE id IN (1, 3, 4, 5, 6, 7, 8)');
+    // назначения контрольного теста — seed-окна
+    cleanup('UPDATE test_assignments SET scheduled_at = DATE_ADD(CURDATE(), INTERVAL 3 DAY) + INTERVAL 600 MINUTE, deadline_at = DATE_ADD(CURDATE(), INTERVAL 10 DAY) + INTERVAL 1439 MINUTE WHERE id = 1');
+    cleanup('UPDATE test_assignments SET scheduled_at = DATE_ADD(CURDATE(), INTERVAL 4 DAY) + INTERVAL 600 MINUTE, deadline_at = DATE_ADD(CURDATE(), INTERVAL 10 DAY) + INTERVAL 1439 MINUTE WHERE id = 2');
+    // уведомления seed: id 1..10
+    cleanup('DELETE FROM notifications WHERE id > 10');
+    // встречи seed: id 1..2
+    cleanup('DELETE FROM meetings WHERE id > 2');
+    // настройки seed
+    cleanup('INSERT INTO settings (setting_key, setting_value, updated_at) VALUES
+             ("academic_year", "2026/2027", NOW()), ("site_name", "Опора", NOW()),
+             ("registration_open", "1", NOW()), ("notifications_enabled", "1", NOW())
+             ON DUPLICATE KEY UPDATE setting_value = VALUES(setting_value)');
+    // коды классов seed
+    cleanup('UPDATE classes SET invite_code = "K7M2Q9XR" WHERE id = 1');
+    cleanup('UPDATE classes SET invite_code = "R4T8W2ZN" WHERE id = 2');
+    // лимиты входа/регистрации — очистить тестовый мусор
+    cleanup('DELETE FROM login_attempts WHERE email LIKE "%test.opora.local%" OR email LIKE "%ratelimit%"');
+    cleanup('DELETE FROM registration_attempts WHERE ip_address LIKE "198.51.100.%" OR ip_address LIKE "203.0.113.%" OR invite_code = "WRONG000"');
+    // блокировки seed
+    cleanup('UPDATE users SET is_blocked = 0 WHERE id = 4');
+    cleanup('UPDATE users SET is_blocked = 1 WHERE id = 5');
+}
+
+fixtures_reset();
+echo "Фикстуры сброшены.\n";
+
+// id учеников ищем по ФИО seed-а, а не по жёстким индексам
+$GLOBALS['SMIRNOV'] = (int) db_val("SELECT id FROM users WHERE last_name = 'Смирнов' AND first_name = 'Алексей'");
+$GLOBALS['VOLKOVA'] = (int) db_val("SELECT id FROM users WHERE last_name = 'Волкова' AND first_name = 'Анна'");
+$GLOBALS['IVANOV']  = (int) db_val("SELECT id FROM users WHERE last_name = 'Иванов' AND first_name = 'Михаил'");
+if (!$GLOBALS['VOLKOVA'] || !$GLOBALS['IVANOV']) {
+    exit("Seed-ученики не найдены — импортируйте schema.sql и seed.sql\n");
+}
+
+echo "«Опора» — прогон тестов (" . date('H:i:s') . ")\n";
+echo "БД: " . config()['db']['dbname'] . " @ " . config()['db']['host'] . "\n";
+
+// ============================================================================
+section('1. Unit: валидация (раздел 10)');
+
+t('пароль: 8–72 байта, буква+цифра+спецсимвол', function () {
+    assert_same(true, valid_password('Student123!'));
+    assert_same(true, valid_password('Пароль123!')); // кириллица, 20 байт
+    assert_not_same(true, valid_password('Short1!'), '7 символов — нельзя');
+    assert_not_same(true, valid_password('longpasswordwithoutdigits!'), 'нет цифры');
+    assert_not_same(true, valid_password('12345678!'), 'нет буквы');
+    assert_not_same(true, valid_password('Password123'), 'нет спецсимвола');
+    assert_not_same(true, valid_password(' Password123!'), 'пробел в начале');
+    assert_not_same(true, valid_password(str_repeat('а', 36) . '1!'), '37 кириллических = 74 байта > 72');
+    assert_same(true, valid_password(str_repeat('а', 35) . '1!'), '35 кириллических + 1! = 72 байта — граница');
+});
+function assert_not_same(mixed $bad, mixed $actual, string $message = ''): void
+{
+    if ($bad === $actual) {
+        throw new RuntimeException($message ?: 'значения совпали, а не должны');
+    }
+}
+
+t('пароль: длина ровно 72 байта — латиница', function () {
+    assert_same(true, valid_password(str_repeat('a', 70) . '1!'));
+    assert_not_same(true, valid_password(str_repeat('a', 71) . '1!'), '73 байта');
+});
+
+t('код класса: 8 символов без 0/O/1/I (раздел 10.1)', function () {
+    assert_same(true, valid_invite_code('K7M2Q9XR'));
+    assert_same(true, valid_invite_code('R4T8W2ZN'));
+    assert_not_same(true, valid_invite_code('k7m2q9xr'), 'нижний регистр до приведения');
+    assert_not_same(true, valid_invite_code('K7M2Q9X0'), 'ноль запрещён');
+    assert_not_same(true, valid_invite_code('K7M2Q9XI'), 'I запрещена');
+    assert_not_same(true, valid_invite_code('K7M2Q9X'), '7 символов');
+    assert_same('K7M2Q9XR', normalize_invite_code(' k7m2q9xr '), 'приведение к верхнему регистру');
+});
+
+t('генерация кода: случайный, без похожих символов', function () {
+    $codes = [];
+    for ($i = 0; $i < 20; $i++) {
+        $c = generate_invite_code();
+        assert_same(true, valid_invite_code($c), "код $c невалиден");
+        $codes[$c] = true;
+    }
+    assert_true(count($codes) > 15, 'коды должны быть разные');
+});
+
+t('ФИО и email', function () {
+    assert_same(true, valid_name('Смирнов'));
+    assert_same(true, valid_name('Анна-Мария'));
+    assert_not_same(true, valid_name('Иван123'), 'цифры нельзя');
+    assert_same(true, valid_email('a.smirnov@example.ru'));
+    assert_not_same(true, valid_email('no-at-sign'));
+});
+
+// ============================================================================
+section('2. Unit: безопасный Markdown (XSS, раздел 11.3)');
+
+t('сырой HTML экранируется: <script> не попадает в вывод', function () {
+    $html = markdown_to_html("Текст <script>alert(1)</script> дальше");
+    assert_not_contains($html, '<script>', 'script-тег должен быть экранирован');
+    assert_contains($html, '&lt;script&gt;');
+});
+
+t('ссылки: javascript: URL нейтрализуется, http — с noopener', function () {
+    $html = markdown_to_html('[плохо](javascript:alert(1)) и [хорошо](https://example.com)');
+    assert_not_contains($html, 'javascript:', 'js-ссылка должна стать #');
+    assert_contains($html, 'rel="noopener noreferrer"');
+});
+
+t('разметка: заголовки, списки, таблицы, жирный, код', function () {
+    $html = markdown_to_html("## Раз\n- пункт\n- ещё\n\n| a | b |\n|---|---|\n| 1 | 2 |\n\n**жирный** и `код`");
+    assert_contains($html, '<h3>Раз</h3>');
+    assert_contains($html, '<ul>');
+    assert_contains($html, '<li>пункт</li>');
+    assert_contains($html, '<th>a</th>');
+    assert_contains($html, '<strong>жирный</strong>');
+    assert_contains($html, '<code>код</code>');
+});
+
+// ============================================================================
+section('3. Unit: форматы дат (раздел 7.10)');
+
+t('даты: 24.09.2026, 14:30, «Сегодня/Вчера»', function () {
+    assert_same('24.09.2026', fmt_date('2026-09-24 14:30:00'));
+    assert_same('14:30', fmt_time('2026-09-24 14:30:00'));
+    assert_same('24.09.2026, 14:30', fmt_datetime('2026-09-24 14:30:00'));
+    assert_same('—', fmt_date(null));
+    $t = fmt_human_datetime(date('Y-m-d H:i:s'));
+    assert_contains($t, 'Сегодня', 'для текущего времени — «Сегодня»');
+    $y = fmt_human_datetime(date('Y-m-d H:i:s', time() - 86400 * 2));
+    assert_same(date('d.m.Y, H:i', time() - 172800), $y);
+});
+
+// ============================================================================
+section('4. Интеграция: аутентификация и лимиты (15.1, FR-AUTH-*)');
+
+t('вход: неверный пароль — отказ, верный — пользователь', function () {
+    $email = uniq_email('wrongpw');
+    cleanup('INSERT INTO users (role_id, class_id, last_name, first_name, email, password_hash, created_at)
+             VALUES (1, 1, "Тест", "Пароль", ?, ?, NOW())', [$email, password_hash('Right123!', PASSWORD_DEFAULT)]);
+
+    [$ok, $err] = auth_login($email, 'Wrong123!');
+    assert_not_same(true, $ok, 'неверный пароль должен быть отклонён');
+    assert_contains($err, 'Неверный email или пароль');
+
+    [$ok, $user] = auth_login($email, 'Right123!');
+    assert_same(true, $ok);
+    assert_same($email, $user['email']);
+    cleanup('DELETE FROM login_attempts WHERE email = ?', [$email]);
+    cleanup('DELETE FROM users WHERE email = ?', [$email]);
+});
+
+t('лимит входа: 5 неудач за 15 минут блокируют вход (FR-AUTH-16)', function () {
+    $email = uniq_email('ratelimit');
+    // 5 неудачных попыток
+    for ($i = 0; $i < 5; $i++) {
+        [$ok] = auth_login($email, 'Nope' . $i . '!');
+        assert_not_same(true, $ok);
+    }
+    [$ok, $err] = auth_login($email, 'Whatever1!');
+    assert_not_same(true, $ok, 'даже с верным паролем вход заблокирован');
+    assert_contains($err, 'Слишком много неудачных попыток');
+    cleanup('DELETE FROM login_attempts WHERE email = ?', [$email]);
+});
+
+t('лимит входа по IP: 5 неудач с одного IP блокируют любой email', function () {
+    $ip = $_SERVER['REMOTE_ADDR'] = '192.0.2.' . random_int(2, 254); // тестовый IP
+    $emailA = uniq_email('ipA');
+    $emailB = uniq_email('ipB');
+    for ($i = 0; $i < 5; $i++) {
+        auth_login($emailA, 'Nope123!');
+    }
+    [$ok, $err] = auth_login($emailB, 'Right123!');
+    assert_not_same(true, $ok, 'второй email с того же IP тоже заблокирован');
+    assert_contains($err, 'Слишком много неудачных попыток');
+    unset($_SERVER['REMOTE_ADDR']);
+    cleanup('DELETE FROM login_attempts WHERE email IN (?, ?)', [$emailA, $emailB]);
+});
+
+t('лимит кода класса: 10 неудач за час блокируют регистрацию с IP (FR-AUTH-17)', function () {
+    $ip = $_SERVER['REMOTE_ADDR'] = '203.0.113.' . random_int(2, 254);
+    for ($i = 0; $i < 10; $i++) {
+        [$ok, $errors] = register_student([
+            'last_name' => 'Тестов', 'first_name' => 'Код',
+            'email' => uniq_email('code'), 'password' => 'Student123!',
+            'password_confirm' => 'Student123!', 'invite_code' => 'ABCDEFGH', 'accept_rules' => '1',
+        ]);
+        assert_not_same(true, $ok);
+    }
+    [$ok, $errors] = register_student([
+        'last_name' => 'Тестов', 'first_name' => 'Код', 'email' => uniq_email('code'),
+        'password' => 'Student123!', 'password_confirm' => 'Student123!',
+        'invite_code' => 'K7M2Q9XR', 'accept_rules' => '1',
+    ]);
+    assert_not_same(true, $ok, 'даже с верным кодом регистрация заблокирована');
+    assert_contains($errors['invite_code'], 'Слишком много неудачных попыток');
+    unset($_SERVER['REMOTE_ADDR']);
+    cleanup('DELETE FROM registration_attempts WHERE ip_address LIKE "203.0.113.%"');
+});
+
+t('регистрация: успешная создаёт ученика с классом (FR-AUTH-1..3)', function () {
+    $_SERVER['REMOTE_ADDR'] = '198.51.100.7';
+    $email = uniq_email('reg');
+    [$ok, $userId] = register_student([
+        'last_name' => 'Тестова', 'first_name' => 'Регистрация', 'middle_name' => '',
+        'email' => $email, 'password' => 'Student123!', 'password_confirm' => 'Student123!',
+        'invite_code' => 'k7m2q9xr', // ввод в любом регистре
+        'accept_rules' => '1',
+    ]);
+    assert_same(true, $ok, 'регистрация должна пройти');
+    $u = db_row('SELECT u.*, r.code AS role_code, c.id AS cid FROM users u JOIN roles r ON r.id = u.role_id JOIN classes c ON c.id = u.class_id WHERE u.id = ?', [$userId]);
+    assert_same('student', $u['role_code']);
+    assert_same(1, (int) $u['cid'], 'класс из кода K7M2Q9XR');
+    assert_true(str_starts_with($u['password_hash'], '$2y$'), 'пароль хеширован');
+    cleanup('DELETE FROM registration_attempts WHERE ip_address = "198.51.100.7"');
+    cleanup('DELETE FROM notifications WHERE (entity_id = ? AND entity_type = "user") OR message LIKE ?', [$userId, '%Регистрация%']);
+    cleanup('DELETE FROM users WHERE id = ?', [$userId]);
+});
+
+t('регистрация: занятый email и неверный код — ошибки', function () {
+    [$ok, $errors] = register_student([
+        'last_name' => 'Дубль', 'first_name' => 'Емейл', 'email' => 'student@opora.local',
+        'password' => 'Student123!', 'password_confirm' => 'Student123!',
+        'invite_code' => 'K7M2Q9XR', 'accept_rules' => '1',
+    ]);
+    assert_not_same(true, $ok);
+    assert_contains($errors['email'], 'уже зарегистрирован');
+    [$ok, $errors] = register_student([
+        'last_name' => 'Код', 'first_name' => 'Неверный', 'email' => uniq_email('bad'),
+        'password' => 'Student123!', 'password_confirm' => 'Student123!',
+        'invite_code' => 'ZZZZ9999', 'accept_rules' => '1',
+    ]);
+    assert_not_same(true, $ok);
+    assert_contains($errors['invite_code'], 'не найден');
+    cleanup('DELETE FROM registration_attempts WHERE invite_code = "ZZZZ9999"');
+});
+
+t('заблокированный пользователь не может войти (FR-AUTH-9)', function () {
+    [$ok, $err] = auth_login('d.orlov@study.opora.local', 'Student123!');
+    assert_not_same(true, $ok);
+    assert_contains($err, 'Аккаунт заблокирован');
+});
+
+// ============================================================================
+section('5. Интеграция: оценки и журнал (15.3, FR-GRADE-*)');
+
+t('средняя по теме: Смирнов 5 (тест 1) и 4 (семейство теста 2) = 4,5', function () {
+    $topicId = (int) db_val('SELECT id FROM topics ORDER BY id LIMIT 1');
+    $avg = topic_average($topicId, 4); // Смирнов Алексей
+    assert_same(4.5, $avg, 'средняя должна считаться по оценкам за тесты');
+});
+
+t('оценка одна на семейство версий: test_id → корень (FR-GRADE-12)', function () {
+    // У Смирнова оценка за семейство теста урока 2 указывает на v1 (id 2)
+    $g = db_row('SELECT * FROM grades WHERE student_id = 4 AND test_id = 2');
+    assert_true($g !== null, 'оценка должна быть привязана к корню семейства (v1)');
+    assert_same(4, (int) $g['value']);
+});
+
+t('журнал класса: колонки по семействам, средние совпадают с учеником', function () {
+    $topicId = (int) db_val('SELECT id FROM topics ORDER BY id LIMIT 1');
+    $book = gradebook_for_class(1, $topicId); // 10 А
+    assert_same(26, count($book['rows']), '26 учеников в 10 А');
+    $smirnov = null;
+    foreach ($book['rows'] as $row) {
+        if ($row['student']['id'] === 4) {
+            $smirnov = $row;
+        }
+    }
+    assert_true($smirnov !== null);
+    assert_same(4.5, $smirnov['average'], 'журнал и страница ученика используют одну формулу (правило 10)');
+    assert_same(6, count($book['columns']), 'шесть семейств тестов — колонок журнала');
+});
+
+t('оценка создаёт уведомление ученику (FR-GRADE-8, правило 14)', function () {
+    $teacher = db_row('SELECT u.*, r.code AS role_code FROM users u JOIN roles r ON r.id = u.role_id WHERE u.id = 2');
+    [$ok, $err] = grade_set($teacher, 4, 'topic', null, 1, 5, 'За тему');
+    assert_same(true, $ok, $err ?? '');
+    $n = db_row('SELECT * FROM notifications WHERE user_id = 4 AND type = "grade_added" ORDER BY id DESC LIMIT 1');
+    assert_true($n !== null, 'уведомление grade_added должно появиться');
+    assert_contains($n['message'], 'тема');
+    // повторная установка меняет оценку и создаёт grade_changed
+    [$ok] = grade_set($teacher, 4, 'topic', null, 1, 3, '');
+    assert_same(true, $ok);
+    $changed = db_val('SELECT COUNT(*) FROM notifications WHERE user_id = 4 AND type = "grade_changed" AND entity_id = 1');
+    assert_same(1, (int) $changed);
+    // удаление
+    $gid = (int) db_val('SELECT id FROM grades WHERE student_id = 4 AND topic_id = 1');
+    [$ok] = grade_delete($teacher, $gid);
+    assert_same(true, $ok);
+    $deleted = db_val('SELECT COUNT(*) FROM notifications WHERE user_id = 4 AND type = "grade_deleted"');
+    assert_true((int) $deleted >= 1);
+    cleanup('DELETE FROM notifications WHERE user_id = 4 AND type IN ("grade_added","grade_changed","grade_deleted") AND entity_id = 1');
+});
+
+t('права: преподаватель не может ставить оценку чужому классу (FR-GRADE-5)', function () {
+    $teacher2 = db_row('SELECT u.*, r.code AS role_code FROM users u JOIN roles r ON r.id = u.role_id WHERE u.id = 3');
+    [$ok, $err] = grade_set($teacher2, 4, 'test', 1, null, 5); // Смирнов — класс 10 А, teacher2 ведёт 10 Б
+    assert_not_same(true, $ok);
+    assert_contains($err, 'не из вашего класса');
+});
+
+// ============================================================================
+section('6. Интеграция: встречи (FR-MEET-*, правило 25–26)');
+
+t('встреча: ссылка только https и дата не в прошлом', function () {
+    $teacher = db_row('SELECT u.*, r.code AS role_code FROM users u JOIN roles r ON r.id = u.role_id WHERE u.id = 2');
+    [$ok, $err] = meeting_create($teacher, 1, [
+        'title' => 'Тестовая встреча', 'starts_at' => date('Y-m-d H:i:s', time() + 3600),
+        'duration_minutes' => 45, 'link' => 'http://not-secure.example',
+    ]);
+    assert_not_same(true, $ok, 'http-ссылка должна быть отклонена');
+    assert_contains($err, 'https');
+
+    [$ok, $err] = meeting_create($teacher, 1, [
+        'title' => 'Тестовая встреча', 'starts_at' => date('Y-m-d H:i:s', time() - 3600),
+        'duration_minutes' => 45, 'link' => 'https://mts-link.ru/test',
+    ]);
+    assert_not_same(true, $ok, 'дата в прошлом должна быть отклонена');
+    assert_contains($err, 'прошлом');
+});
+
+t('встреча: создание уведомляет класс, отмена сохраняет историю', function () {
+    $before = (int) db_val('SELECT COUNT(*) FROM notifications WHERE type = "meeting_created"');
+    $teacher = db_row('SELECT u.*, r.code AS role_code FROM users u JOIN roles r ON r.id = u.role_id WHERE u.id = 2');
+    [$ok, $id] = meeting_create($teacher, 1, [
+        'title' => 'Практикум-тест', 'starts_at' => date('Y-m-d H:i:s', time() + 7200),
+        'duration_minutes' => 45, 'link' => 'https://mts-link.ru/test-meeting', 'description' => '',
+    ]);
+    assert_same(true, $ok);
+    $after = (int) db_val('SELECT COUNT(*) FROM notifications WHERE type = "meeting_created"');
+    assert_true($after >= $before + 25, 'уведомление всем активным ученикам 10 А (заблокированный исключён)');
+
+    [$ok] = meeting_cancel($teacher, (int) $id);
+    assert_same(true, $ok);
+    $m = db_row('SELECT * FROM meetings WHERE id = ?', [$id]);
+    assert_same('cancelled', $m['status'], 'отменённая встреча остаётся в истории (FR-MEET-6)');
+
+    cleanup('DELETE FROM notifications WHERE type IN ("meeting_created","meeting_cancelled") AND entity_type = "meeting" AND entity_id = ?', [$id]);
+    cleanup('DELETE FROM meetings WHERE id = ?', [$id]);
+});
+
+// ============================================================================
+section('7. Интеграция: тесты и попытки (15.2, FR-TEST-*)');
+
+t('во время прохождения правильные ответы не отдаются (FR-TEST-4)', function () {
+    $questions = test_questions(3, false);
+    foreach ($questions as $q) {
+        foreach ($q['options'] as $opt) {
+            assert_not_contains(json_encode($opt), 'is_correct', 'флаг правильности не должен попадать в JSON для ученика');
+        }
+    }
+    $withAnswers = test_questions(3, true);
+    assert_same(1, (int) $withAnswers[0]['options'][0]['is_correct'] ?? 0, 'с флагом — для проверки на сервере');
+});
+
+t('старт попытки: идемпотентен и блокирует тест (FR-TEST-11, 14)', function () {
+    // Волкова ещё не проходила тест урока 2 (семейство id 2/3)
+    [$ok, $attempt1] = attempt_start(3, $GLOBALS['VOLKOVA']);
+    assert_same(true, $ok);
+    [$ok, $attempt2] = attempt_start(3, $GLOBALS['VOLKOVA']);
+    assert_same((int) $attempt1['id'], (int) $attempt2['id'], 'повторный старт возвращает ту же попытку');
+    $test = test_view(3);
+    assert_true($test['locked_at'] !== null, 'locked_at заполнился при первой попытке');
+
+    // Волкова не может пройти v1 (не актуальная)
+    [$ok, $err] = attempt_start(2, $GLOBALS['VOLKOVA']);
+    assert_not_same(true, $ok, 'снятая с публикации версия недоступна');
+});
+
+t('целостность: чужой question_id/option_id отклоняется (раздел 11.6)', function () {
+    [$ok, $attempt] = attempt_start(3, $GLOBALS['VOLKOVA']);
+    // вопрос из другого теста (id 1)
+    [$ok, $err] = attempt_save_answer($attempt, 1, 1);
+    assert_not_same(true, $ok);
+    assert_contains($err, 'не относится');
+    // вариант из другого вопроса
+    $q = db_row('SELECT id FROM questions WHERE test_id = 3 ORDER BY sort_order LIMIT 1');
+    [$ok, $err] = attempt_save_answer($attempt, (int) $q['id'], 999999);
+    assert_not_same(true, $ok);
+    assert_contains($err, 'не относится');
+});
+
+t('завершение: подсчёт баллов на сервере и прогресс урока (FR-TEST-5, FR-LESSON-4)', function () {
+    [$ok, $attempt] = attempt_start(3, $GLOBALS['VOLKOVA']); // Волкова
+    $correctOptions = test_db()->query(
+        'SELECT q.id AS qid, ao.id AS oid FROM questions q JOIN answer_options ao ON ao.question_id = q.id
+         WHERE q.test_id = 3 AND ao.is_correct = 1 ORDER BY q.sort_order'
+    )->fetchAll();
+    assert_same(6, count($correctOptions), '6 вопросов в тесте урока 2 v2');
+    foreach ($correctOptions as $i => $row) {
+        // два ответа специально неверные, чтобы проверить подсчёт: 4 из 6
+        $useWrong = in_array($i, [1, 3], true);
+        if ($useWrong) {
+            $wrong = db_val('SELECT id FROM answer_options WHERE question_id = ? AND is_correct = 0 LIMIT 1', [$row['qid']]);
+            attempt_save_answer($attempt, (int) $row['qid'], (int) $wrong);
+        } else {
+            attempt_save_answer($attempt, (int) $row['qid'], (int) $row['oid']);
+        }
+    }
+    $finishedAt = now();
+    $attempt['finished_at'] = $finishedAt;
+    $score = attempt_finish($attempt, 'finished');
+    assert_same(4, $score, 'должно быть 4 из 6');
+    $progress = lesson_progress_of($GLOBALS['VOLKOVA'], 2);
+    assert_same('completed', $progress['status'], 'урок пройден при любых баллах (FR-LESSON-4)');
+});
+
+t('уведомление «первое завершение» считается по семейству (FR-NOTIF-10)', function () {
+    // Смирнов уже завершал v1 семейства теста урока 2: v2 не создаёт уведомления
+    $before = (int) db_val('SELECT COUNT(*) FROM notifications WHERE type = "test_completed" AND message LIKE "%Смирнов%"');
+    [$ok, $attempt] = attempt_start(3, $GLOBALS['SMIRNOV']);
+    $attempt['finished_at'] = now();
+    $test = test_view(3);
+    $student = db_row('SELECT * FROM users WHERE id = ?', [$GLOBALS['SMIRNOV']]);
+    $attempt['score'] = 6;
+    $attempt['max_score'] = 6;
+    notify_test_completed($attempt, $test, $student);
+    $after = (int) db_val('SELECT COUNT(*) FROM notifications WHERE type = "test_completed" AND message LIKE "%Смирнов%"');
+    assert_same($before, $after, 'новая версия не порождает повторного уведомления');
+
+    // Волкова завершила v2 впервые — уведомление создаётся
+    [$ok, $attempt] = attempt_start(3, $GLOBALS['VOLKOVA']);
+    if ($attempt['status'] !== 'in_progress') {
+        throw new RuntimeException('у Волковой должна быть активная попытка');
+    }
+    $attempt['finished_at'] = now();
+    $attempt['score'] = 4;
+    $attempt['max_score'] = 6;
+    notify_test_completed($attempt, $test, db_row('SELECT * FROM users WHERE id = ?', [$GLOBALS['VOLKOVA']]));
+    $n = db_val('SELECT COUNT(*) FROM notifications WHERE type = "test_completed" AND message LIKE "%Волкова%" AND message LIKE "%4 из 6%"');
+    assert_same(1, (int) $n, 'первое завершение семейства — уведомление есть');
+});
+
+t('повторное прохождение самоконтроля уведомлений не создаёт (правило 16)', function () {
+    // Волкова уже завершала: ещё одно завершение не добавляет уведомлений
+    $before = (int) db_val('SELECT COUNT(*) FROM notifications WHERE type = "test_completed" AND message LIKE "%Волкова%"');
+    [$ok, $attempt] = attempt_start(3, $GLOBALS['VOLKOVA']);
+    $attempt['finished_at'] = now();
+    $attempt['score'] = 5;
+    $attempt['max_score'] = 6;
+    notify_test_completed($attempt, test_view(3), db_row('SELECT * FROM users WHERE id = ?', [$GLOBALS['VOLKOVA']]));
+    $after = (int) db_val('SELECT COUNT(*) FROM notifications WHERE type = "test_completed" AND message LIKE "%Волкова%"');
+    assert_same($before, $after);
+});
+
+t('новая версия: копия вопросов, черновик, публикация переключает is_current (FR-TEST-16)', function () {
+    [$ok, $v3] = test_create_new_version(3, 3);
+    assert_same(true, $ok);
+    $v3row = db_row('SELECT * FROM tests WHERE id = ?', [$v3]);
+    assert_same(3, (int) $v3row['version'], 'version = max + 1');
+    assert_same(2, (int) $v3row['family_id'], 'family_id = корню семейства');
+    assert_same(0, (int) $v3row['is_published'], 'новая версия — черновик');
+    assert_same(0, (int) $v3row['is_current']);
+    assert_true($v3row['locked_at'] === null, 'новая версия не заблокирована');
+    assert_same(6, (int) db_val('SELECT COUNT(*) FROM questions WHERE test_id = ?', [$v3]), 'вопросы скопированы');
+    $v2opts = db_val('SELECT COUNT(*) FROM answer_options WHERE question_id IN (SELECT id FROM questions WHERE test_id = 3)');
+    $v3opts = db_val('SELECT COUNT(*) FROM answer_options WHERE question_id IN (SELECT id FROM questions WHERE test_id = ?)', [$v3]);
+    assert_same($v2opts, $v3opts, 'варианты скопированы с флагами is_correct');
+
+    // старые попытки продолжают старую версию
+    assert_same(0, (int) db_val('SELECT COUNT(*) FROM test_attempts WHERE test_id = ?', [$v3]));
+
+    // публикация v3
+    [$ok] = test_publish_version($v3);
+    assert_same(true, $ok);
+    $v2row = db_row('SELECT * FROM tests WHERE id = 3');
+    $v3row = db_row('SELECT * FROM tests WHERE id = ?', [$v3]);
+    assert_same(1, (int) $v3row['is_current'], 'новая версия актуальная');
+    assert_same(0, (int) $v2row['is_current'], 'прежняя версия снята');
+    assert_same(0, (int) $v2row['is_published']);
+
+    // откат фикстуры: удаляем v3, возвращаем v2
+    cleanup('DELETE FROM answer_options WHERE question_id IN (SELECT id FROM questions WHERE test_id = ?)', [$v3]);
+    cleanup('DELETE FROM questions WHERE test_id = ?', [$v3]);
+    cleanup('DELETE FROM tests WHERE id = ?', [$v3]);
+    cleanup('UPDATE tests SET is_current = 1, is_published = 1 WHERE id = 3');
+    assert_same(1, (int) db_val('SELECT is_current FROM tests WHERE id = 3'), 'фикстура восстановлена');
+});
+
+t('ленивая просрочка: expired без планировщика, баллы по сохранённым (правило 36)', function () {
+    // временный тест с лимитом 1 минута. Он kind=control по теме 1 — уникальность
+    // «один актуальный контрольный на тему» требует временно снять is_current с seed-теста 8.
+    cleanup('UPDATE tests SET is_current = 0 WHERE id = 8');
+    cleanup('INSERT INTO tests (id, topic_id, lesson_id, kind, version, is_current, title, created_by, is_published, time_limit_minutes, max_attempts, created_at)
+             VALUES (9999, 1, NULL, "control", 9, 1, "Тест-просрочка", 2, 1, 1, 1, NOW())');
+    cleanup('INSERT INTO questions (id, test_id, question_text, sort_order, created_at) VALUES (9991, 9999, "Проверочный вопрос?", 1, NOW())');
+    cleanup('INSERT INTO answer_options (id, question_id, option_text, is_correct, sort_order) VALUES
+             (9991, 9991, "Верно", 1, 1), (9992, 9991, "Неверно", 0, 2)');
+    cleanup('INSERT INTO test_assignments (id, test_id, class_id, scheduled_at, deadline_at, created_by, created_at)
+             VALUES (9999, 9999, 1, DATE_SUB(NOW(), INTERVAL 2 HOUR), DATE_ADD(NOW(), INTERVAL 1 HOUR), 2, NOW())');
+
+    // окно открыто: старт разрешён
+    [$ok, $attempt] = attempt_start(9999, $GLOBALS['VOLKOVA']);
+    assert_same(true, $ok);
+    attempt_save_answer($attempt, 9991, 9991); // верный ответ сохранён
+    // симулируем выход времени: дедлайн в прошлом
+    cleanup('UPDATE test_attempts SET deadline_at = DATE_SUB(NOW(), INTERVAL 1 MINUTE) WHERE id = ?', [$attempt['id']]);
+    $attempt2 = attempt_for_student(9999, $GLOBALS['VOLKOVA']);
+    assert_same('expired', $attempt2['status'], 'ленивый перевод в expired при следующем обращении');
+    assert_same(1, (int) $attempt2['score'], 'оценка по сохранённым ответам');
+    // уведомления о просрочке нет (FR-NOTIF-15)
+    $n = db_val('SELECT COUNT(*) FROM notifications WHERE type = "control_test_completed"');
+    assert_same(0, (int) $n, 'ленивый expired не создаёт уведомлений');
+    // повторный старт после expired запрещён (лимит 1 попытка на тему)
+    [$ok, $err] = attempt_start(9999, $GLOBALS['VOLKOVA']);
+    assert_not_same(true, $ok);
+    assert_contains($err, 'один раз');
+
+    // порядок удаления: сначала попытки и ответы, потом assignment (FK)
+    cleanup('DELETE FROM attempt_answers WHERE attempt_id = ?', [$attempt['id']]);
+    cleanup('DELETE FROM test_attempts WHERE test_id = 9999');
+    cleanup('DELETE FROM test_assignments WHERE id = 9999');
+    cleanup('DELETE FROM answer_options WHERE question_id = 9991');
+    cleanup('DELETE FROM questions WHERE test_id = 9999');
+    cleanup('DELETE FROM tests WHERE id = 9999');
+    cleanup('UPDATE tests SET is_current = 1 WHERE id = 8');
+});
+
+t('контрольный тест: без назначения не стартует, окно и одна попытка (FR-TEST-20, 21, 28)', function () {
+    // назначение в seed: окно через 3 дня — старт раньше времени отклоняется
+    [$ok, $err] = attempt_start(8, $GLOBALS['VOLKOVA']);
+    assert_not_same(true, $ok, 'до scheduled_at старт запрещён');
+    assert_contains($err, 'откроется');
+
+    // открываем окно: назначение в прошлом, дедлайн в будущем
+    cleanup('UPDATE test_assignments SET scheduled_at = DATE_SUB(NOW(), INTERVAL 1 HOUR), deadline_at = DATE_ADD(NOW(), INTERVAL 1 HOUR) WHERE id = 1');
+    [$ok, $attempt] = attempt_start(8, $GLOBALS['VOLKOVA']);
+    assert_same(true, $ok);
+    assert_true($attempt['deadline_at'] !== null, 'дедлайн попытки установлен');
+    // завершение попытки
+    $attempt['finished_at'] = now();
+    $attempt['score'] = 0;
+    $attempt['max_score'] = 20;
+    $score = attempt_finish($attempt, 'finished');
+    assert_same(20, attempt_max_score($attempt), '20 вопросов в контрольном тесте');
+    // повторный старт запрещён: одна попытка на тему
+    [$ok, $err] = attempt_start(8, $GLOBALS['VOLKOVA']);
+    assert_not_same(true, $ok);
+    assert_contains($err, 'один раз');
+    // другая версия не даёт вторую попытку — правило 28 проверено через has_finished_attempt_on_topic
+    assert_same(true, has_finished_attempt_on_topic(1, $GLOBALS['VOLKOVA']));
+
+    // восстановление фикстуры
+    cleanup('DELETE FROM attempt_answers WHERE attempt_id = ?', [$attempt['id']]);
+    cleanup('DELETE FROM test_attempts WHERE id = ?', [$attempt['id']]);
+    cleanup('UPDATE test_assignments SET scheduled_at = DATE_ADD(CURDATE(), INTERVAL 3 DAY) + INTERVAL 600 MINUTE, deadline_at = DATE_ADD(CURDATE(), INTERVAL 10 DAY) + INTERVAL 1439 MINUTE WHERE id = 1');
+    cleanup('DELETE FROM notifications WHERE type = "control_test_completed"');
+    cleanup('DELETE FROM lesson_progress WHERE student_id = ? AND lesson_id = 5', [$GLOBALS['VOLKOVA']]);
+});
+
+t('прогресс урока не откатывается и создаётся явным действием (FR-LESSON-8, правило 30)', function () {
+    lesson_start(4, 1); // Смирнов — урок 1 уже completed
+    $p = lesson_progress_of(4, 1);
+    assert_same('completed', $p['status'], 'повторное «начать урок» не откатывает статус');
+    assert_true($p['completed_at'] !== null);
+});
+
+// ============================================================================
+section('8. HTTP: страницы и права (15.1, 15.5)');
+
+t('гостю недоступны личные страницы: редирект на вход', function () {
+    $c = new TestHttpClient();
+    [$st, , $h] = $c->request('GET', $GLOBALS['__BASE'] . '/dashboard.php');
+    assert_same(302, $st, 'dashboard.php должен редиректить гостя');
+    assert_contains($h, 'login.php', 'редирект на страницу входа');
+});
+
+t('страница входа: двухколоночный экран с брендом (7.5)', function () {
+    $c = new TestHttpClient();
+    [$st, $body] = $c->request('GET', $GLOBALS['__BASE'] . '/login.php');
+    assert_same(200, $st);
+    assert_contains($body, 'Вход в аккаунт');
+    assert_contains($body, 'Учиться получается');
+    assert_contains($body, 'example@mail.com');
+});
+
+t('CSRF: POST без токена — 403 (раздел 11.4)', function () {
+    $c = new TestHttpClient();
+    [$st] = $c->request('POST', $GLOBALS['__BASE'] . '/login.php', ['body' => ['email' => 'x@x.ru', 'password' => 'Nope123!']]);
+    assert_same(403, $st);
+});
+
+t('вход ученика: редирект по роли, dashboard открывается (FR-AUTH-8)', function () {
+    $c = new TestHttpClient();
+    [, $loginPage] = $c->request('GET', $GLOBALS['__BASE'] . '/login.php');
+    $csrf = $c->csrfFrom($loginPage);
+    assert_true($csrf !== null, 'на странице входа должен быть csrf_token');
+    [$st, , $h] = $c->request('POST', $GLOBALS['__BASE'] . '/login.php',
+        ['body' => ['email' => 'student@opora.local', 'password' => 'Student123!', 'csrf_token' => $csrf]]);
+    assert_same(302, $st, 'успешный вход редиректит');
+    assert_contains($h, 'dashboard.php', 'ученик попадает на /dashboard.php');
+
+    [, $dash] = $c->request('GET', $GLOBALS['__BASE'] . '/dashboard.php');
+    assert_contains($dash, 'С возвращением, Алексей');
+    // Оценки: видит только свои
+    [, $grades] = $c->request('GET', $GLOBALS['__BASE'] . '/grades.php');
+    assert_contains($grades, 'Мои оценки');
+});
+
+t('ученик не может открыть панель преподавателя и админа (матрица 3.2)', function () {
+    $c = new TestHttpClient();
+    [, $lp] = $c->request('GET', $GLOBALS['__BASE'] . '/login.php');
+    [$st] = $c->request('POST', $GLOBALS['__BASE'] . '/login.php', ['body' => ['email' => 'student@opora.local', 'password' => 'Student123!', 'csrf_token' => $c->csrfFrom($lp)]]);
+    assert_same(302, $st, 'ученик вошёл');
+    [$st] = $c->request('GET', $GLOBALS['__BASE'] . '/teacher/index.php');
+    assert_same(403, $st, 'панель преподавателя — 403 для ученика');
+    [$st] = $c->request('GET', $GLOBALS['__BASE'] . '/admin/users.php');
+    assert_same(403, $st, 'панель админа — 403 для ученика');
+});
+
+t('ученик не может открыть чужую попытку по прямому URL (15.2)', function () {
+    $c = new TestHttpClient();
+    [, $lp] = $c->request('GET', $GLOBALS['__BASE'] . '/login.php');
+    $c->request('POST', $GLOBALS['__BASE'] . '/login.php', ['body' => ['email' => 'student@opora.local', 'password' => 'Student123!', 'csrf_token' => $c->csrfFrom($lp)]]);
+    // попытка id 2 принадлежит Волковой; заходим Смирновым (id 4)
+    [$st] = $c->request('GET', $GLOBALS['__BASE'] . '/result.php?attempt_id=2');
+    assert_same(404, $st, 'чужие попытки не открываются');
+});
+
+t('страница теста не содержит правильных ответов (FR-TEST-4)', function () {
+    $c = new TestHttpClient();
+    [, $lp] = $c->request('GET', $GLOBALS['__BASE'] . '/login.php');
+    $c->request('POST', $GLOBALS['__BASE'] . '/login.php', ['body' => ['email' => 'student@opora.local', 'password' => 'Student123!', 'csrf_token' => $c->csrfFrom($lp)]]);
+    [, $body] = $c->request('GET', $GLOBALS['__BASE'] . '/test.php?id=1');
+    assert_contains($body, 'test-form', 'форма теста открыта');
+    // правильные варианты не помечены на клиенте
+    assert_not_contains($body, 'is-correct', 'подсветка правильного недопустима во время прохождения');
+});
+
+t('страница урока: теория, кнопки «Начать урок» и «Перейти к тесту» (FR-LESSON-2)', function () {
+    $c = new TestHttpClient();
+    [, $lp] = $c->request('GET', $GLOBALS['__BASE'] . '/login.php');
+    $c->request('POST', $GLOBALS['__BASE'] . '/login.php', ['body' => ['email' => 'student@opora.local', 'password' => 'Student123!', 'csrf_token' => $c->csrfFrom($lp)]]);
+    // урок 4 Смирнов ещё не начинал — «Начать урок» видна только не начатым
+    [$st, $body] = $c->request('GET', $GLOBALS['__BASE'] . '/lesson.php?id=4');
+    assert_same(200, $st);
+    assert_contains($body, 'Что такое прикладное ПО', 'теория урока 4 отрендерена');
+    assert_contains($body, 'Начать урок', 'кнопка «Начать урок» есть (C.1)');
+    assert_contains($body, 'Перейти к тесту', 'кнопка «Перейти к тесту» есть');
+});
+
+t('полный цикл теста через API: старт → ответы → submit → результат (FR-TEST-5..7)', function () {
+    $c = new TestHttpClient();
+    $c->request('GET', $GLOBALS['__BASE'] . '/login.php');
+    [, $loginPage] = $c->request('GET', $GLOBALS['__BASE'] . '/login.php');
+    // используем свежего ученика, чтобы не портить фикстуры Смирнова
+    $_SERVER['REMOTE_ADDR'] = '198.51.100.99';
+    $email = uniq_email('flow');
+    [$ok, $newId] = register_student([
+        'last_name' => 'Цикл', 'first_name' => 'Тест', 'email' => $email,
+        'password' => 'Student123!', 'password_confirm' => 'Student123!',
+        'invite_code' => 'K7M2Q9XR', 'accept_rules' => '1',
+    ]);
+    assert_same(true, $ok);
+    unset($_SERVER['REMOTE_ADDR']);
+    cleanup('DELETE FROM registration_attempts WHERE ip_address = "198.51.100.99"');
+    cleanup('DELETE FROM notifications WHERE (user_id = 2 OR user_id = 1) AND (message LIKE "%Цикл Тест%" OR message LIKE "%' . $email . '%")');
+
+    // выходим из-под Смирнова и входим новым
+    [$st] = $c->request('POST', $GLOBALS['__BASE'] . '/logout.php', ['body' => ['csrf_token' => $c->csrfFrom($loginPage)]]);
+    $c2 = new TestHttpClient();
+    [, $lp] = $c2->request('GET', $GLOBALS['__BASE'] . '/login.php');
+    [$st] = $c2->request('POST', $GLOBALS['__BASE'] . '/login.php', ['body' => ['email' => $email, 'password' => 'Student123!', 'csrf_token' => $c2->csrfFrom($lp)]]);
+    assert_same(302, $st);
+
+    // старт попытки теста урока 1
+    [$st, $raw] = $c2->request('POST', $GLOBALS['__BASE'] . '/api/test_start.php',
+        ['json' => ['test_id' => 1], 'headers' => ['X-CSRF-Token' => $c2->csrfFrom($lp)]]);
+    $res = json_decode($raw, true);
+    assert_same(true, $res['ok'], 'старт попытки успешен: ' . $raw);
+    $attemptId = (int) $res['attempt_id'];
+
+    // отправляем все правильные ответы
+    $correct = test_db()->query(
+        'SELECT q.id AS qid, ao.id AS oid FROM questions q JOIN answer_options ao ON ao.question_id = q.id
+         WHERE q.test_id = 1 AND ao.is_correct = 1 ORDER BY q.sort_order'
+    )->fetchAll();
+    $answers = [];
+    foreach ($correct as $row) {
+        $answers[$row['qid']] = (int) $row['oid'];
+    }
+    [$st, $raw] = $c2->request('POST', $GLOBALS['__BASE'] . '/api/test_submit.php',
+        ['json' => ['attempt_id' => $attemptId, 'answers' => $answers], 'headers' => ['X-CSRF-Token' => $c2->csrfFrom($lp)]]);
+    $res = json_decode($raw, true);
+    assert_same(true, $res['ok'], 'submit успешен: ' . $raw);
+    assert_same(7, (int) $res['score'], 'все 7 правильных — 7 баллов');
+
+    // страница результата с подсветкой
+    [$st, $resultPage] = $c2->request('GET', $GLOBALS['__BASE'] . '/result.php?attempt_id=' . $attemptId);
+    assert_same(200, $st);
+    assert_contains($resultPage, 'is-correct', 'после завершения правильные подсвечены');
+    assert_contains($resultPage, '7<span', 'показан счёт 7/7');
+
+    cleanup('DELETE FROM attempt_answers WHERE attempt_id = ?', [$attemptId]);
+    cleanup('DELETE FROM test_attempts WHERE id = ?', [$attemptId]);
+    cleanup('DELETE FROM lesson_progress WHERE student_id = ?', [$newId]);
+    cleanup('DELETE FROM notifications WHERE user_id = 2 AND message LIKE "%Цикл Тест%"');
+    cleanup('DELETE FROM users WHERE id = ?', [$newId]);
+});
+
+t('выход: только POST с CSRF, без токена сессия сохраняется (FR-AUTH-11)', function () {
+    $c = new TestHttpClient();
+    [, $lp] = $c->request('GET', $GLOBALS['__BASE'] . '/login.php');
+    [$st] = $c->request('POST', $GLOBALS['__BASE'] . '/login.php', ['body' => ['email' => 'student@opora.local', 'password' => 'Student123!', 'csrf_token' => $c->csrfFrom($lp)]]);
+    assert_same(302, $st);
+    // выход с неверным токеном отклоняется, пользователь остаётся в системе
+    [$st] = $c->request('POST', $GLOBALS['__BASE'] . '/logout.php', ['body' => ['csrf_token' => 'bad-token']]);
+    assert_same(403, $st, 'выход с неверным CSRF отклоняется');
+    [$st] = $c->request('GET', $GLOBALS['__BASE'] . '/dashboard.php');
+    assert_same(200, $st, 'сессия сохранилась после отклонённого выхода');
+    // корректный выход
+    [, $lp] = $c->request('GET', $GLOBALS['__BASE'] . '/dashboard.php');
+    [$st] = $c->request('POST', $GLOBALS['__BASE'] . '/logout.php', ['body' => ['csrf_token' => $c->csrfFrom($lp)]]);
+    assert_same(302, $st, 'корректный выход редиректит');
+    [$st] = $c->request('GET', $GLOBALS['__BASE'] . '/dashboard.php');
+    assert_same(302, $st, 'после выхода пользователь — гость');
+});
+
+// ============================================================================
+section('9. HTTP: преподаватель и уведомления (15.3)');
+
+t('журнал преподавателя: класс, оценки, средняя (FR-CLASS-4)', function () {
+    $c = new TestHttpClient();
+    [, $lp] = $c->request('GET', $GLOBALS['__BASE'] . '/login.php');
+    $c->request('POST', $GLOBALS['__BASE'] . '/login.php', ['body' => ['email' => 'teacher@opora.local', 'password' => 'Teacher123!', 'csrf_token' => $c->csrfFrom($lp)]]);
+    [, $page] = $c->request('GET', $GLOBALS['__BASE'] . '/teacher/class.php');
+    assert_contains($page, 'Мой класс');
+    assert_contains($page, 'Смирнов Алексей');
+    assert_contains($page, 'Средняя по теме');
+    [$st] = $c->request('GET', $GLOBALS['__BASE'] . '/teacher/class.php?class_id=2');
+    assert_same(403, $st, 'класс 10 Б не закреплён за преподавателем 1');
+});
+
+t('оценка через API создаёт уведомление ученику (FR-GRADE-8)', function () {
+    $c = new TestHttpClient();
+    [, $lp] = $c->request('GET', $GLOBALS['__BASE'] . '/login.php');
+    $c->request('POST', $GLOBALS['__BASE'] . '/login.php', ['body' => ['email' => 'teacher@opora.local', 'password' => 'Teacher123!', 'csrf_token' => $c->csrfFrom($lp)]]);
+    [$st, $raw] = $c->request('POST', $GLOBALS['__BASE'] . '/api/grade.php',
+        ['json' => ['student_id' => 4, 'scope' => 'test', 'test_id' => 1, 'value' => 3],
+         'headers' => ['X-CSRF-Token' => $c->csrfFrom($lp)]]);
+    $res = json_decode($raw, true);
+    assert_same(true, $res['ok'], 'оценка сохранена: ' . $raw);
+    $g = db_val('SELECT value FROM grades WHERE student_id = 4 AND test_id = 1');
+    assert_same(3, (int) $g, 'оценка изменена с 5 на 3');
+    $notif = db_val('SELECT COUNT(*) FROM notifications WHERE user_id = 4 AND type = "grade_changed" AND entity_id = 1');
+    assert_same(1, (int) $notif, 'уведомление об изменении');
+
+    // мини-окно ученика видит уведомление
+    $cs = new TestHttpClient();
+    [, $lp2] = $cs->request('GET', $GLOBALS['__BASE'] . '/login.php');
+    $cs->request('POST', $GLOBALS['__BASE'] . '/login.php', ['body' => ['email' => 'student@opora.local', 'password' => 'Student123!', 'csrf_token' => $cs->csrfFrom($lp2)]]);
+    [, $raw] = $cs->request('GET', $GLOBALS['__BASE'] . '/api/notifications.php?limit=10');
+    $res = json_decode($raw, true);
+    assert_same(true, $res['ok']);
+    $found = false;
+    foreach ($res['items'] as $n) {
+        if ($n['type'] === 'grade_changed' && (int) $n['entity_id'] === 1) {
+            $found = true;
+        }
+    }
+    assert_true($found, 'уведомление об оценке в мини-окне');
+
+    // восстановление фикстуры: оценка 5
+    [$st, $raw] = $c->request('POST', $GLOBALS['__BASE'] . '/api/grade.php',
+        ['json' => ['student_id' => 4, 'scope' => 'test', 'test_id' => 1, 'value' => 5],
+         'headers' => ['X-CSRF-Token' => $c->csrfFrom($lp)]]);
+    cleanup('DELETE FROM notifications WHERE user_id = 4 AND type = "grade_changed" AND entity_id = 1');
+});
+
+t('результаты теста: преподаватель видит свой класс (FR-TEST-13)', function () {
+    $c = new TestHttpClient();
+    [, $lp] = $c->request('GET', $GLOBALS['__BASE'] . '/login.php');
+    $c->request('POST', $GLOBALS['__BASE'] . '/login.php', ['body' => ['email' => 'teacher@opora.local', 'password' => 'Teacher123!', 'csrf_token' => $c->csrfFrom($lp)]]);
+    [, $page] = $c->request('GET', $GLOBALS['__BASE'] . '/teacher/results.php?test_id=1');
+    assert_contains($page, 'Волкова', 'попытка Волковой видна');
+    assert_contains($page, '5/7');
+});
+
+// ============================================================================
+section('10. HTTP: администратор (15.4, FR-ADMIN-*)');
+
+function admin_client(): TestHttpClient
+{
+    $c = new TestHttpClient();
+    [, $lp] = $c->request('GET', $GLOBALS['__BASE'] . '/login.php');
+    $c->request('POST', $GLOBALS['__BASE'] . '/login.php', ['body' => ['email' => 'admin@opora.local', 'password' => 'Admin123!', 'csrf_token' => $c->csrfFrom($lp)]]);
+    $c->lastPage = $lp;
+    return $c;
+}
+
+t('админ: список пользователей с поиском и фильтрами (FR-ADMIN-1)', function () {
+    $c = admin_client();
+    [, $page] = $c->request('GET', $GLOBALS['__BASE'] . '/admin/users.php?' . http_build_query(['q' => 'Смирнов']));
+    assert_contains($page, 'Смирнов Алексей');
+    assert_contains($page, 'student@opora.local');
+    [, $page] = $c->request('GET', $GLOBALS['__BASE'] . '/admin/users.php?' . http_build_query(['q' => 'Смирнов', 'role' => 'student']));
+    assert_contains($page, 'Смирнов Алексей');
+    [, $page] = $c->request('GET', $GLOBALS['__BASE'] . '/admin/users.php?' . http_build_query(['q' => 'Смирнов', 'role' => 'teacher']));
+    assert_not_contains($page, 'Смирнов Алексей', 'фильтр по роли отсекает учеников');
+});
+
+t('админ: нельзя заблокировать себя и другого администратора (FR-ADMIN-5)', function () {
+    $c = admin_client();
+    // себя (id 1)
+    [$st, $page] = $c->request('POST', $GLOBALS['__BASE'] . '/admin/users.php',
+        ['body' => ['action' => 'block', 'user_id' => 1, 'csrf_token' => $c->csrfFrom($c->lastPage)], 'follow' => 0]);
+    $blocked = db_val('SELECT is_blocked FROM users WHERE id = 1');
+    assert_same(0, (int) $blocked, 'самоблокировка не применилась');
+    // другого админа (id 1 — единственный, создаём второго для теста)
+    cleanup('INSERT INTO users (id, role_id, class_id, last_name, first_name, email, password_hash, created_at)
+             VALUES (900, 3, NULL, "Второй", "Админ", "second.admin@test.local", "x", NOW())');
+    [$st, $page] = $c->request('POST', $GLOBALS['__BASE'] . '/admin/users.php',
+        ['body' => ['action' => 'block', 'user_id' => 900, 'csrf_token' => $c->csrfFrom($c->lastPage)]]);
+    $blocked = db_val('SELECT is_blocked FROM users WHERE id = 900');
+    assert_same(0, (int) $blocked, 'блокировка другого админа не применилась');
+    cleanup('DELETE FROM users WHERE id = 900');
+});
+
+t('админ: смена роли с классом в одной операции (FR-ADMIN-12, раздел 3.5)', function () {
+    // создаём временного ученика и переводим в преподавателя
+    cleanup('INSERT INTO users (id, role_id, class_id, last_name, first_name, email, password_hash, created_at)
+             VALUES (901, 1, 1, "Переходный", "Ученик", "role.test@test.local", "x", NOW())');
+    $c = admin_client();
+    [$st] = $c->request('POST', $GLOBALS['__BASE'] . '/admin/user_edit.php?id=901',
+        ['body' => [
+            'action' => 'save', 'role' => 'teacher', 'class_id' => '',
+            'last_name' => 'Переходный', 'first_name' => 'Ученик', 'middle_name' => '', 'email' => 'role.test@test.local',
+            'csrf_token' => $c->csrfFrom($c->lastPage),
+        ]]);
+    $u = db_row('SELECT u.*, r.code AS role_code FROM users u JOIN roles r ON r.id = u.role_id WHERE u.id = 901');
+    assert_same('teacher', $u['role_code'], 'роль сменилась');
+    assert_same(null, $u['class_id'], 'class_id очищен при переходе в преподавателя');
+
+    // преподаватель → ученик без класса отклоняется
+    [$st] = $c->request('POST', $GLOBALS['__BASE'] . '/admin/user_edit.php?id=901',
+        ['body' => [
+            'action' => 'save', 'role' => 'student', 'class_id' => '',
+            'last_name' => 'Переходный', 'first_name' => 'Ученик', 'middle_name' => '', 'email' => 'role.test@test.local',
+            'csrf_token' => $c->csrfFrom($c->lastPage),
+        ]]);
+    $u = db_row('SELECT u.*, r.code AS role_code FROM users u JOIN roles r ON r.id = u.role_id WHERE u.id = 901');
+    assert_same('teacher', $u['role_code'], 'переход в ученика без класса отклонён (та же операция)');
+
+    cleanup('DELETE FROM users WHERE id = 901');
+});
+
+t('админ: нельзя удалить пользователя с оценками (правило 22)', function () {
+    $c = admin_client();
+    [$st, $page] = $c->request('POST', $GLOBALS['__BASE'] . '/admin/users.php',
+        ['body' => ['action' => 'delete', 'user_id' => 4, 'csrf_token' => $c->csrfFrom($c->lastPage)]]);
+    $deleted = db_val('SELECT deleted_at FROM users WHERE id = 4');
+    assert_same(null, $deleted, 'Смирнов с оценками не удалён');
+});
+
+t('админ: нельзя сменить пароль другого администратора (FR-PROFILE-3)', function () {
+    cleanup('INSERT INTO users (id, role_id, class_id, last_name, first_name, email, password_hash, created_at)
+             VALUES (902, 3, NULL, "Третий", "Админ", "third.admin@test.local", "' . password_hash('OldPass1!', PASSWORD_DEFAULT) . '", NOW())');
+    $c = admin_client();
+    [$st, $page] = $c->request('GET', $GLOBALS['__BASE'] . '/admin/user_edit.php?id=902');
+    assert_contains($page, 'Роль другого администратора изменить нельзя', 'форма блокирует роль');
+    assert_not_contains($page, 'Задать новый пароль', 'форма смены пароля не показывается');
+    [$st] = $c->request('POST', $GLOBALS['__BASE'] . '/admin/user_edit.php?id=902',
+        ['body' => ['action' => 'set_password', 'new_password' => 'Hacked123!', 'csrf_token' => $c->csrfFrom($c->lastPage)]]);
+    $hash = db_val('SELECT password_hash FROM users WHERE id = 902');
+    assert_true(password_verify('OldPass1!', $hash), 'пароль не изменился');
+    cleanup('DELETE FROM users WHERE id = 902');
+});
+
+t('админ: перегенерация кода класса (FR-CLASS-8)', function () {
+    $c = admin_client();
+    $oldCode = db_val('SELECT invite_code FROM classes WHERE id = 1');
+    [$st] = $c->request('POST', $GLOBALS['__BASE'] . '/admin/classes.php',
+        ['body' => ['action' => 'regenerate_code', 'class_id' => 1, 'csrf_token' => $c->csrfFrom($c->lastPage)]]);
+    $newCode = db_val('SELECT invite_code FROM classes WHERE id = 1');
+    assert_not_same($oldCode, $newCode, 'код сменился');
+    // восстановление
+    cleanup('UPDATE classes SET invite_code = ? WHERE id = 1', [$oldCode]);
+    assert_same($oldCode, db_val('SELECT invite_code FROM classes WHERE id = 1'));
+});
+
+t('настройки: модуль уведомлений можно выключить (правило 34)', function () {
+    $read = fn() => db_val('SELECT setting_value FROM settings WHERE setting_key = "notifications_enabled"');
+    $c = admin_client();
+    [$st] = $c->request('POST', $GLOBALS['__BASE'] . '/admin/settings.php',
+        ['body' => ['academic_year' => '2026/2027', 'site_name' => 'Опора',
+                    'registration_open' => '1', 'csrf_token' => $c->csrfFrom($c->lastPage)]]);
+    // notifications_enabled не отмечен → выключен
+    assert_same('0', $read(), 'без чекбокса модуль выключается');
+    // колокольчик скрыт
+    [, $page] = $c->request('GET', $GLOBALS['__BASE'] . '/admin/index.php');
+    assert_not_contains($page, 'notif-bell', 'колокольчик скрыт при выключенном модуле');
+    // включаем обратно
+    [$st] = $c->request('POST', $GLOBALS['__BASE'] . '/admin/settings.php',
+        ['body' => ['academic_year' => '2026/2027', 'site_name' => 'Опора',
+                    'registration_open' => '1', 'notifications_enabled' => '1', 'csrf_token' => $c->csrfFrom($c->lastPage)]]);
+    assert_same('1', $read());
+});
+
+// ============================================================================
+section('11. Технические (15.5): SQL-инъекции и XSS в основных формах');
+
+t('SQL-инъекция через поиск пользователей не выполняется', function () {
+    $c = new TestHttpClient();
+    [, $lp] = $c->request('GET', $GLOBALS['__BASE'] . '/login.php');
+    $c->request('POST', $GLOBALS['__BASE'] . '/login.php', ['body' => ['email' => 'admin@opora.local', 'password' => 'Admin123!', 'csrf_token' => $c->csrfFrom($lp)]]);
+    [$st, $page] = $c->request('GET', $GLOBALS['__BASE'] . '/admin/users.php?q=' . urlencode("' OR '1'='1"));
+    assert_same(200, $st, 'запрос не уронил страницу');
+    assert_not_contains($page, 'Учитель@', 'инъекция не расширила выборку');
+});
+
+t('XSS в имени пользователя экранируется (15.5)', function () {
+    cleanup('INSERT INTO users (id, role_id, class_id, last_name, first_name, email, password_hash, created_at)
+             VALUES (903, 1, 1, "<script>alert(1)</script>", "Xss", "xss.user@test.local", "x", NOW())');
+    $c = admin_client();
+    [, $page] = $c->request('GET', $GLOBALS['__BASE'] . '/admin/users.php');
+    assert_not_contains($page, '<script>alert(1)</script>', 'скрипт не должен попасть в разметку');
+    assert_contains($page, '&lt;script&gt;');
+    cleanup('DELETE FROM users WHERE id = 903');
+});
+
+t('404 для несуществующей страницы урока', function () {
+    $c = new TestHttpClient();
+    [, $lp] = $c->request('GET', $GLOBALS['__BASE'] . '/login.php');
+    $c->request('POST', $GLOBALS['__BASE'] . '/login.php', ['body' => ['email' => 'student@opora.local', 'password' => 'Student123!', 'csrf_token' => $c->csrfFrom($lp)]]);
+    [$st] = $c->request('GET', $GLOBALS['__BASE'] . '/lesson.php?id=99999');
+    assert_same(404, $st);
+});
+
+// ============================================================================
+section('12. Очистка после suite: фикстуры seed как после импорта');
+
+t('тестовые пользователи и попытки удалены, seed-состояние восстановлено', function () {
+    // попытки и ответы, созданные HTTP- и интеграционными тестами
+    $v = $GLOBALS['VOLKOVA'];
+    cleanup('DELETE FROM attempt_answers WHERE attempt_id IN (SELECT id FROM test_attempts WHERE test_id = 3 AND student_id IN (?, ?))', [$GLOBALS['SMIRNOV'], $v]);
+    cleanup('DELETE FROM test_attempts WHERE test_id = 3 AND student_id IN (?, ?)', [$GLOBALS['SMIRNOV'], $v]);
+    cleanup('DELETE FROM lesson_progress WHERE student_id = ? AND lesson_id = 2', [$v]);
+    cleanup('DELETE FROM lesson_progress WHERE student_id = 4 AND lesson_id = 3 AND started_at > DATE_SUB(NOW(), INTERVAL 1 HOUR)');
+    cleanup('UPDATE lesson_progress SET status = "in_progress", completed_at = NULL WHERE student_id = 4 AND lesson_id = 3');
+    // уведомления, порождённые тестами (seed-уведомления имеют id 1..10)
+    cleanup('DELETE FROM notifications WHERE id > 10');
+    // контрольные таблицы лимитов — пустые после очисток выше
+    cleanup('DELETE FROM login_attempts WHERE email LIKE "%test.opora.local%"');
+    cleanup('DELETE FROM registration_attempts WHERE ip_address LIKE "198.51.100.%" OR ip_address LIKE "203.0.113.%"');
+    // оценка за тему из интеграционного теста удалена в самом тесте — проверим
+    assert_same(0, (int) db_val('SELECT COUNT(*) FROM grades WHERE student_id = 4 AND topic_id = 1'));
+    // фикстура оценки Смирнова на месте
+    assert_same(5, (int) db_val('SELECT value FROM grades WHERE student_id = 4 AND test_id = 1'));
+    // тест 2 (v1) остаётся заблокированным, тест 3 (v2) актуальным
+    assert_same(0, (int) db_val('SELECT is_current FROM tests WHERE id = 2'));
+    assert_same(1, (int) db_val('SELECT is_current FROM tests WHERE id = 3'));
+    // Смирнов остаётся активным, Орлов заблокированным
+    assert_same(0, (int) db_val('SELECT is_blocked FROM users WHERE id = 4'));
+    assert_same(1, (int) db_val('SELECT is_blocked FROM users WHERE id = 5'));
+    // код класса 10 А — оригинальный
+    assert_same('K7M2Q9XR', db_val('SELECT invite_code FROM classes WHERE id = 1'));
+});
+
+// ============================================================================
+echo "\n========================================\n";
+echo "Пройдено: \033[32m{$GLOBALS['__PASS']}\033[0m · Провалено: " .
+    ($GLOBALS['__FAIL'] ? "\033[31m{$GLOBALS['__FAIL']}\033[0m" : "\033[32m0\033[0m") . "\n";
+if ($GLOBALS['__FAIL']) {
+    echo "\nПроваленные тесты:\n";
+    foreach ($GLOBALS['__FAILED'] as $name) {
+        echo "  ✗ $name\n";
+    }
+    exit(1);
+}
+echo "Все тесты зелёные.\n";
+exit(0);

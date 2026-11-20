@@ -1,0 +1,58 @@
+/* «Опора» — общая логика: автоскрытие тостов, подтверждение удаления, модалки. */
+(function () {
+    "use strict";
+
+    // Тосты скрываются через 4 секунды (раздел 7.4)
+    document.querySelectorAll(".toast").forEach(function (t) {
+        setTimeout(function () {
+            t.style.transition = "opacity .4s";
+            t.style.opacity = "0";
+            setTimeout(function () { t.remove(); }, 400);
+        }, 4000);
+    });
+
+    // Подтверждение удаления (раздел 7.8)
+    document.querySelectorAll("[data-confirm]").forEach(function (el) {
+        el.addEventListener("click", function (e) {
+            if (!window.confirm(el.getAttribute("data-confirm"))) {
+                e.preventDefault();
+                e.stopPropagation();
+            }
+        });
+    });
+
+    // Кнопка отправки: блокировка и «Отправка…» (раздел 7.5)
+    document.querySelectorAll("form[data-loading]").forEach(function (form) {
+        form.addEventListener("submit", function () {
+            var btn = form.querySelector("button[type=submit]");
+            if (btn && !btn.disabled) {
+                btn.disabled = true;
+                var orig = btn.textContent;
+                btn.textContent = btn.getAttribute("data-loading-text") || "Отправка…";
+                setTimeout(function () { btn.disabled = false; btn.textContent = orig; }, 8000);
+            }
+        });
+    });
+
+    // Закрытие по Escape для модалок (раздел 7.4)
+    document.addEventListener("keydown", function (e) {
+        if (e.key === "Escape") {
+            document.querySelectorAll("[data-modal].is-open").forEach(function (m) {
+                m.classList.remove("is-open");
+            });
+        }
+    });
+    document.querySelectorAll("[data-modal-open]").forEach(function (btn) {
+        btn.addEventListener("click", function () {
+            var id = btn.getAttribute("data-modal-open");
+            var modal = document.getElementById(id);
+            if (modal) { modal.classList.add("is-open"); }
+        });
+    });
+    document.querySelectorAll("[data-modal-close]").forEach(function (btn) {
+        btn.addEventListener("click", function () {
+            var modal = btn.closest("[data-modal]");
+            if (modal) { modal.classList.remove("is-open"); }
+        });
+    });
+})();

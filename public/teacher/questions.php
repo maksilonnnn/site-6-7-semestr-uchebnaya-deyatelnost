@@ -1,0 +1,6 @@
+<?php
+/** Вопросы теста (маршрут из раздела 6.3) — редактирование живёт в test_edit.php. */
+require_once __DIR__ . '/../../src/bootstrap.php';
+$user = require_role(ROLE_TEACHER);
+$testId = (int) ($_GET['test_id'] ?? 0);
+redirect('teacher/test_edit.php?id=' . $testId);

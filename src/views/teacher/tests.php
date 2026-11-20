@@ -1,0 +1,45 @@
+<div style="display:flex;justify-content:space-between;align-items:center">
+    <h1>Мои тесты</h1>
+    <a class="btn btn-primary" href="<?= e(url('teacher/test_edit.php')) ?>">+ Создать тест</a>
+</div>
+<p style="color:var(--text-muted)">Тесты общие для курса. После первой попытки тест блокируется — правки только новой версией (кнопка «Создать новую версию»).</p>
+
+<div class="card">
+    <div class="table-wrap">
+        <table>
+            <thead><tr><th>Тест</th><th>Тип</th><th>Версии</th><th>Вопросов</th><th>Попыток</th><th>Статус</th><th></th></tr></thead>
+            <tbody>
+            <?php foreach ($rows as $r): $latest = $r['latest']; ?>
+                <tr>
+                    <td style="font-weight:600">
+                        <?= e($r['root']['title']) ?>
+                        <?php if ($r['root']['lesson_id']): ?>
+                            <div style="font-size:12px;color:var(--text-muted)">к уроку «<?= e($r['root']['lesson_title']) ?>»</div>
+                        <?php endif; ?>
+                    </td>
+                    <td><span class="badge"><?= $r['root']['kind'] === 'control' ? 'Контрольный' : 'Самоконтроль' ?></span></td>
+                    <td><?= $r['versions'] ?></td>
+                    <td><?= (int) $r['questions'] ?></td>
+                    <td><?= (int) $r['attempts'] ?></td>
+                    <td>
+                        <?php if ($latest['locked_at']): ?>
+                            <span class="badge badge-danger">Заблокирован</span>
+                        <?php elseif ($latest['is_published']): ?>
+                            <span class="badge badge-success">Опубликован</span>
+                        <?php else: ?>
+                            <span class="badge badge-muted">Черновик</span>
+                        <?php endif; ?>
+                    </td>
+                    <td>
+                        <?php if ($r['mine']): ?>
+                            <a class="btn btn-ghost btn-sm" href="<?= e(url('teacher/test_edit.php?id=' . $latest['id'])) ?>">Вопросы</a>
+                        <?php else: ?>
+                            <span style="font-size:12px;color:var(--text-muted)">автор — другой преподаватель</span>
+                        <?php endif; ?>
+                    </td>
+                </tr>
+            <?php endforeach; ?>
+            </tbody>
+        </table>
+    </div>
+</div>
