@@ -7,5 +7,9 @@ if ($user) {
     redirect(role_home($user['role_code'])); // FR-AUTH-8
 }
 
-$content = render('layout/hero.php');
+// Рендерим героя в переменную: вывод в поток до подключения обёртки
+// ломал бы порядок DOM (шапка оказалась бы после контента).
+ob_start();
+render('layout/hero.php');
+$content = ob_get_clean();
 require __DIR__ . '/../src/views/layout/guest.php';

@@ -8,8 +8,8 @@
     <link rel="stylesheet" href="<?= e(asset('css/app.css')) ?>">
     <link rel="stylesheet" href="<?= e(asset('css/auth.css')) ?>">
 </head>
-<body class="app">
-    <header class="topbar" style="position:relative">
+<body class="guest">
+    <header class="topbar guest-topbar">
         <div class="topbar-breadcrumb">
             <span class="crumb-current"><?= e(setting('site_name')) ?></span>
         </div>
@@ -19,10 +19,10 @@
             <a class="btn btn-dark" href="<?= e(url('register.php')) ?>">Зарегистрироваться</a>
         </div>
     </header>
-    <main class="content">
+    <main class="content guest-content">
         <?= $content ?? '' ?>
     </main>
-    <footer class="content" style="padding-top:0">
+    <footer class="content guest-footer">
         <div class="card" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px">
             <span style="color:var(--text-muted);font-size:14px">© <?= e(setting('site_name')) ?> · <?= e(setting('academic_year')) ?></span>
             <span style="color:var(--text-muted);font-size:14px">Информатика · 10 класс · «Компьютер и его ПО»</span>
