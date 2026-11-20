@@ -33,7 +33,7 @@
         if (badge) { badge.remove(); }
         if (data.unread > 0) {
             badge = document.createElement("span");
-            badge.className = "bell-badge";
+            badge.className = "bell-badge" + (data.unread > 9 ? " is-many" : "");
             badge.textContent = data.unread > 9 ? "9+" : String(data.unread);
             bell.appendChild(badge);
         }

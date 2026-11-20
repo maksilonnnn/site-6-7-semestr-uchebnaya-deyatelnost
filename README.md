@@ -85,7 +85,7 @@ opora/
 ├── storage/logs/      # логи
 ├── tests/
 │   ├── bootstrap.php  # тестовая среда + HTTP-клиент с cookie-jar
-│   └── run-tests.php  # 57 тестов: unit + интеграционные + HTTP (раздел 15 спеки)
+│   └── run-tests.php  # 58 тестов: unit + интеграционные + HTTP (раздел 15 спеки)
 └── README.md
 ```
 

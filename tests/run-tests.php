@@ -1030,6 +1030,17 @@ t('XSS в имени пользователя экранируется (15.5)', 
     cleanup('DELETE FROM users WHERE id = 903');
 });
 
+t('плашка уведомлений скрыта атрибутом hidden: CSS не перебивает его (7.7)', function () {
+    // регрессия: .notif-panel { display: flex } перебивал [hidden] — плашка была видна всегда
+    $c = new TestHttpClient();
+    [$st, $css] = $c->request('GET', $GLOBALS['__BASE'] . '/assets/css/app.css');
+    assert_same(200, $st);
+    assert_contains($css, '.notif-panel[hidden] { display: none; }', 'правило hidden обязательно в CSS');
+    $a = admin_client();
+    [, $page] = $a->request('GET', $GLOBALS['__BASE'] . '/admin/index.php');
+    assert_contains($page, 'id="notif-panel" hidden', 'панель отдаётся с hidden');
+});
+
 t('404 для несуществующей страницы урока', function () {
     $c = new TestHttpClient();
     [, $lp] = $c->request('GET', $GLOBALS['__BASE'] . '/login.php');
