@@ -33,7 +33,7 @@ jobs:
       - name: Часовой пояс MySQL = Europe/Moscow (NOW() согласован с PHP)
         run: sudo mysql -e "SET GLOBAL time_zone = '+03:00';"
 
-      - name: База данных: схема, seed, пользователь приложения
+      - name: 'База данных: схема, seed, пользователь приложения'
         run: |
           sudo mysql -e "CREATE DATABASE IF NOT EXISTS opora CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;"
           sudo mysql -e "CREATE USER IF NOT EXISTS 'opora_app'@'127.0.0.1' IDENTIFIED BY 'ci_password';"
