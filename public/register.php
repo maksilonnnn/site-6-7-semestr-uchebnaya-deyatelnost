@@ -17,7 +17,7 @@ if (!setting_bool('registration_open')) {
 }
 
 $errors = [];
-$old = ['last_name' => '', 'first_name' => '', 'middle_name' => '', 'email' => '', 'invite_code' => ''];
+$old = ['last_name' => '', 'first_name' => '', 'middle_name' => '', 'email' => '', 'invite_code' => '', 'password' => '', 'password_confirm' => ''];
 $topError = '';
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
@@ -76,10 +76,10 @@ $content .= '<form method="post" data-loading>' . csrf_field() . '
     <div class="field"><label for="email">Email</label>
         <input type="email" id="email" name="email" placeholder="example@mail.com" value="' . e($old['email']) . '" required>' . $err('email') . '</div>
     <div class="field"><label for="password">Пароль</label>
-        <input type="password" id="password" name="password" placeholder="Минимум 8 символов" required>
+        <input type="password" id="password" name="password" placeholder="Минимум 8 символов" required value="' . e($old['password']) . '">
         ' . $err('password') . '</div>
     <div class="field"><label for="password_confirm">Повторите пароль</label>
-        <input type="password" id="password_confirm" name="password_confirm" placeholder="Ещё раз" required>' . $err('password_confirm') . '</div>
+        <input type="password" id="password_confirm" name="password_confirm" placeholder="Ещё раз" required value="' . e($old['password_confirm']) . '">' . $err('password_confirm') . '</div>
     <button type="submit" class="btn btn-primary" style="width:100%">Зарегистрироваться</button>
 </form>
 <div class="auth-link">Уже есть аккаунт? <a href="login.php">Войти</a></div>
