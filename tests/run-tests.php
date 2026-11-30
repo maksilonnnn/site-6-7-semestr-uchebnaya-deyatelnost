@@ -642,6 +642,16 @@ t('страница входа: центрированная карточка б
     assert_contains($body, 'example@mail.com');
 });
 
+t('страница регистрации: центрированная карточка без промо-панели (7.6)', function () {
+    $c = new TestHttpClient();
+    [$st, $body] = $c->request('GET', $GLOBALS['__BASE'] . '/register.php');
+    assert_same(200, $st);
+    assert_contains($body, 'Создать аккаунт');
+    assert_contains($body, 'auth-title-center', 'заголовок и подпись карточки по центру');
+    assert_not_contains($body, 'auth-brand', 'промо-панели слева больше нет');
+    assert_not_contains($body, 'Информатика для 10 класса');
+});
+
 t('CSRF: POST без токена — 403 (раздел 11.4)', function () {
     $c = new TestHttpClient();
     [$st] = $c->request('POST', $GLOBALS['__BASE'] . '/login.php', ['body' => ['email' => 'x@x.ru', 'password' => 'Nope123!']]);
@@ -961,6 +971,13 @@ t('настройки: модуль уведомлений можно выклю
         ['body' => ['academic_year' => '2026/2027',
                     'registration_open' => '1', 'notifications_enabled' => '1', 'csrf_token' => $c->csrfFrom($c->lastPage)]]);
     assert_same('1', $read());
+});
+
+t('настройки: страница отдаётся без мусора до <!DOCTYPE> (регрессия)', function () {
+    $c = admin_client();
+    [$st, $body] = $c->request('GET', $GLOBALS['__BASE'] . '/admin/settings.php');
+    assert_same(200, $st);
+    assert_true(str_starts_with($body, '<!DOCTYPE html>'), 'до документа не должно быть лишнего вывода');
 });
 
 // ============================================================================
