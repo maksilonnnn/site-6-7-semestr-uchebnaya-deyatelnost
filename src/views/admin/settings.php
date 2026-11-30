@@ -12,7 +12,7 @@
         </div>
         <div class="field" style="display:flex;gap:10px;align-items:center">
             <input type="checkbox" id="notif" name="notifications_enabled" style="width:auto;height:auto" <?= setting_bool('notifications_enabled') ? 'checked' : '' ?>>
-            <label for="notif" style="margin:0;font-weight:400">Уведомления включены (P1; колокольчик виден всем ролям)</label>
+            <label for="notif" style="margin:0;font-weight:400">Уведомления включены</label>
         </div>
         <button type="submit" class="btn btn-primary">Сохранить настройки</button>
     </form>
