@@ -28,10 +28,13 @@ function url(string $path = ''): string
     return base_url() . '/' . ltrim($path, '/');
 }
 
-/** Ссылка на ассет: asset('css/app.css'). */
+/** Ссылка на ассет: asset('css/app.css'); ?v= — версия файла против кэша браузера. */
 function asset(string $path): string
 {
-    return url('assets/' . ltrim($path, '/'));
+    $rel = ltrim($path, '/');
+    $file = dirname(__DIR__) . '/public/assets/' . $rel;
+    $v = is_file($file) ? filemtime($file) : 0;
+    return url('assets/' . $rel) . '?v=' . $v;
 }
 
 /** Формат даты: 24.09.2026 (раздел 7.10). */
