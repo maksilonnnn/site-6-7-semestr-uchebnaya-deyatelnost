@@ -70,7 +70,6 @@ img { max-width: 100%; }
     position: sticky; top: 0; z-index: 30;
 }
 .topbar-breadcrumb { display: flex; flex-direction: column; }
-.crumb-top { font-size: var(--fs-caption); color: var(--text-muted); }
 .crumb-current { font-family: var(--font-head); font-weight: 600; }
 .topbar-right { display: flex; align-items: center; gap: 18px; }
 .academic-year { font-size: var(--fs-small); color: var(--text-muted); }

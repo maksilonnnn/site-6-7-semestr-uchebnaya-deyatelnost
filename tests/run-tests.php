@@ -674,6 +674,7 @@ t('дашборд: нет слогана в сайдбаре и ссылки «�
     [$st, $body] = $c->request('GET', $GLOBALS['__BASE'] . '/dashboard.php');
     assert_same(200, $st);
     assert_not_contains($body, 'учиться получается', 'слоган убран из сайдбара');
+    assert_not_contains($body, 'Рабочее пространство', 'подпись «Рабочее пространство» убрана из верхней панели');
     assert_not_contains($body, 'help.php', 'ссылок на help.php больше нет');
     assert_not_contains($body, 'Помощь', 'пункт меню «Помощь» удалён');
     assert_contains($body, 'id="logout-modal"', 'модалка подтверждения выхода отрендерена');
