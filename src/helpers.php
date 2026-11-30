@@ -231,3 +231,20 @@ function valid_academic_year(string $value): bool
 {
     return (bool) preg_match('/^(20\d{2})\/(20\d{2})$/', $value, $m) && ((int) $m[2]) === ((int) $m[1]) + 1;
 }
+
+/** Русское склонение по числу: 1 урок, 2 урока, 5 уроков. */
+function plural_ru(int $n, string $one, string $few, string $many): string
+{
+    $abs = abs($n) % 100;
+    $last = $abs % 10;
+    if ($abs > 10 && $abs < 20) {
+        return $many;
+    }
+    if ($last === 1) {
+        return $one;
+    }
+    if ($last >= 2 && $last <= 4) {
+        return $few;
+    }
+    return $many;
+}

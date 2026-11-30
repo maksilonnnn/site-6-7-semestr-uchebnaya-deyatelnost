@@ -185,6 +185,10 @@ tr:hover td { background: var(--accent-soft); }
 .grade-cell.g3 { background: var(--danger-bg); color: var(--danger); }
 .grade-cell.g4 { background: var(--accent-soft); color: var(--ink-800); }
 button.grade-cell { border: 0; cursor: pointer; font: inherit; font-weight: 700; }
+.grade-cell.grade-cell-empty { background: var(--bg-page); color: var(--text-muted); }
+.grade-cell-wrap { position: relative; }
+td.grade-cell-wrap { cursor: pointer; }
+.grade-cell.is-pending { outline: 2px dashed var(--accent); outline-offset: 2px; }
 
 /* ------- страница урока и теория ------- */
 .page-grid { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 20px; align-items: start; }
@@ -201,6 +205,16 @@ button.grade-cell { border: 0; cursor: pointer; font: inherit; font-weight: 700;
 .progress-bar { height: 8px; background: var(--bg-page); border-radius: 999px; overflow: hidden; }
 .progress-bar > div { height: 100%; background: var(--success); border-radius: 999px; transition: width .4s; }
 .grade-menu { display: flex; gap: 6px; padding: 10px; flex-wrap: wrap; box-shadow: 0 8px 24px rgba(0,0,0,.15); }
+.grade-menu-card { position: absolute; top: calc(100% + 4px); left: 0; z-index: 40; background: var(--bg-card); border: 1px solid var(--line); border-radius: var(--radius-btn); }
+.grade-actions {
+    position: sticky; bottom: 14px; z-index: 20;
+    display: flex; justify-content: flex-end; align-items: center; gap: 10px;
+    margin-top: 14px; padding: 10px 12px;
+    background: var(--bg-card); border: 1px solid var(--line);
+    border-radius: var(--radius-btn); box-shadow: 0 8px 24px rgba(0,0,0,.12);
+}
+.grade-actions[hidden] { display: none; }
+.grade-actions-info { margin-right: auto; font-size: var(--fs-small); color: var(--text-muted); }
 .timer { font-weight: 700; color: var(--ink-800); background: var(--accent-soft); padding: 6px 12px; border-radius: 999px; }
 
 /* ------- вопросы теста ------- */
@@ -269,8 +283,29 @@ button.grade-cell { border: 0; cursor: pointer; font: inherit; font-weight: 700;
 .guest-footer { padding-top: 0; }
 
 /* ------- страницы ошибок и входа ------- */
-.error-page { text-align: center; padding: 80px 20px; }
-.error-code { font-size: 72px; font-family: var(--font-head); font-weight: 700; color: var(--ink-800); }
+.error-page {
+    flex: 1;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    padding: 80px 20px;
+}
+.error-code {
+    font-size: clamp(88px, 16vw, 140px);
+    line-height: 1;
+    font-family: var(--font-head);
+    font-weight: 700;
+    color: var(--accent);
+    letter-spacing: -0.04em;
+    margin-bottom: 12px;
+}
+.error-page h1 { margin: 0 0 8px; }
+.error-page p { margin: 0 0 18px; max-width: 480px; }
+.error-page p:last-child { margin-bottom: 0; }
+.error-page .btn { width: auto; }
 /* экраны входа и регистрации оформлены в auth.css (одна карточка по центру) */
 
 /* ------- адаптивность (раздел 7.9) ------- */

@@ -18,9 +18,8 @@ $test = $id ? test_view($id) : null;
 if ($id && !$test) {
     http_404();
 }
-if ($test && !can_edit_material($user, $test['created_by'])) {
-    http_403('Редактировать может только автор теста или администратор.');
-}
+// Чужой тест можно открыть для просмотра, но не редактировать.
+$canEdit = !$test || can_edit_material($user, (string) $test['created_by']);
 
 $errors = [];
 $old = [
@@ -95,6 +94,9 @@ function save_question_from_post(array $test, ?int $questionId): array
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     csrf_check();
+    if (!$canEdit) {
+        http_403('Редактировать может только автор теста или администратор.');
+    }
     $action = $_POST['action'] ?? '';
 
     if ($action === 'save_test') {
@@ -168,5 +170,5 @@ $familyVersions = $test ? test_versions((int) $test['id']) : [];
 page('teacher/test_edit.php', [
     'user' => $user, 'test' => $test, 'questions' => $questions, 'errors' => $errors,
     'old' => $old, 'lessons' => $lessons, 'familyVersions' => $familyVersions,
-    'LOCKED_MESSAGE' => $LOCKED_MESSAGE,
+    'LOCKED_MESSAGE' => $LOCKED_MESSAGE, 'canEdit' => $canEdit,
 ], ['title' => $test ? 'Тест: ' . $test['title'] : 'Новый тест', 'active' => 't-tests', 'user' => $user]);

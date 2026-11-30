@@ -401,7 +401,14 @@ t('журнал класса: колонки по семействам, сред
     }
     assert_true($smirnov !== null);
     assert_same(4.5, $smirnov['average'], 'журнал и страница ученика используют одну формулу (правило 10)');
-    assert_same(6, count($book['columns']), 'шесть семейств тестов — колонок журнала');
+    // число колонок зависит от семейств тестов темы — реальные тесты добавляются,
+    // поэтому сверяемся с БД, а не с фиксированным числом seed
+    $expectedCols = (int) db_val(
+        'SELECT COUNT(DISTINCT COALESCE(family_id, id)) FROM tests
+         WHERE topic_id = ? AND kind = "self_control" AND deleted_at IS NULL',
+        [$topicId]
+    );
+    assert_same($expectedCols, count($book['columns']), 'колонок журнала — по одному на семейство тестов');
 });
 
 t('оценка создаёт уведомление ученику (FR-GRADE-8, правило 14)', function () {

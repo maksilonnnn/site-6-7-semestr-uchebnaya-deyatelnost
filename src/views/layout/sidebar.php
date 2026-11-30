@@ -5,6 +5,7 @@
  */
 $role = $user['role_code'] ?? null;
 $active = $active ?? '';
+$lessonCount = (int) db_val('SELECT COUNT(*) FROM lessons WHERE deleted_at IS NULL AND is_published = 1');
 
 if ($role === 'teacher'): ?>
     <nav class="nav">
@@ -39,7 +40,7 @@ if ($role === 'teacher'): ?>
     <div class="nav-label">Ваш курс</div>
     <div class="course-card">
         <div class="course-title">Информатика</div>
-        <div class="course-meta">10 класс · 6 уроков</div>
+        <div class="course-meta">10 класс · <?= $lessonCount ?> <?= plural_ru($lessonCount, 'урок', 'урока', 'уроков') ?></div>
         <div class="course-topic">Компьютер и его ПО</div>
     </div>
 </div>
