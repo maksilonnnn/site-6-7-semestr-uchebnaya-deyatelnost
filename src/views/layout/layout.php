@@ -6,7 +6,7 @@
 if (!isset($user)) {
     $user = current_user();
 }
-$title = $title ?? 'Опора';
+$title = $title ?? 'Страница';
 $active = $active ?? '';
 $notifCount = null;
 if ($user && notifications_enabled()) {
@@ -18,16 +18,14 @@ if ($user && notifications_enabled()) {
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title><?= e($title) ?> — <?= e(setting('site_name')) ?></title>
+    <title><?= e($title) ?></title>
     <link rel="stylesheet" href="<?= e(asset('css/tokens.css')) ?>">
     <link rel="stylesheet" href="<?= e(asset('css/app.css')) ?>">
 </head>
 <body class="app">
     <aside class="sidebar">
         <div class="sidebar-brand">
-            <div class="logo-mark">Оп</div>
             <div>
-                <div class="brand-name"><?= e(setting('site_name')) ?></div>
                 <div class="brand-tagline">учиться получается</div>
             </div>
         </div>

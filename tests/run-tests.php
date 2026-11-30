@@ -117,10 +117,9 @@ function fixtures_reset(): void
     cleanup('UPDATE test_assignments SET scheduled_at = DATE_ADD(CURDATE(), INTERVAL 4 DAY) + INTERVAL 600 MINUTE, deadline_at = DATE_ADD(CURDATE(), INTERVAL 10 DAY) + INTERVAL 1439 MINUTE WHERE id = 2');
     // уведомления seed: id 1..10
     cleanup('DELETE FROM notifications WHERE id > 10');
-    // встречи seed: id 1..2
     // настройки seed
     cleanup('INSERT INTO settings (setting_key, setting_value, updated_at) VALUES
-             ("academic_year", "2026/2027", NOW()), ("site_name", "Опора", NOW()),
+             ("academic_year", "2026/2027", NOW()),
              ("registration_open", "1", NOW()), ("notifications_enabled", "1", NOW())
              ON DUPLICATE KEY UPDATE setting_value = VALUES(setting_value)');
     // коды классов seed
@@ -951,8 +950,7 @@ t('настройки: модуль уведомлений можно выклю
     $read = fn() => db_val('SELECT setting_value FROM settings WHERE setting_key = "notifications_enabled"');
     $c = admin_client();
     [$st] = $c->request('POST', $GLOBALS['__BASE'] . '/admin/settings.php',
-        ['body' => ['academic_year' => '2026/2027', 'site_name' => 'Опора',
-                    'registration_open' => '1', 'csrf_token' => $c->csrfFrom($c->lastPage)]]);
+        ['body' => ['academic_year' => '2026/2027',                     'registration_open' => '1', 'csrf_token' => $c->csrfFrom($c->lastPage)]]);
     // notifications_enabled не отмечен → выключен
     assert_same('0', $read(), 'без чекбокса модуль выключается');
     // колокольчик скрыт
@@ -960,7 +958,7 @@ t('настройки: модуль уведомлений можно выклю
     assert_not_contains($page, 'notif-bell', 'колокольчик скрыт при выключенном модуле');
     // включаем обратно
     [$st] = $c->request('POST', $GLOBALS['__BASE'] . '/admin/settings.php',
-        ['body' => ['academic_year' => '2026/2027', 'site_name' => 'Опора',
+        ['body' => ['academic_year' => '2026/2027',
                     'registration_open' => '1', 'notifications_enabled' => '1', 'csrf_token' => $c->csrfFrom($c->lastPage)]]);
     assert_same('1', $read());
 });

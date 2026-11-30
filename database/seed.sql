@@ -1,5 +1,5 @@
 -- ============================================================
--- «Опора» — seed-данные (сгенерирован database/make-seed.php).
+-- Seed-данные (сгенерирован database/make-seed.php).
 -- Импортировать ПОСЛЕ schema.sql. Пароли: Admin123!, Teacher123!, Student123!
 -- Хеши паролей готовы (password_hash), пароли в открытом виде не хранятся.
 -- ============================================================
@@ -14,9 +14,9 @@ INSERT INTO roles (id, code, title, created_at) VALUES
 
 -- Администратор и преподаватели
 INSERT INTO users (id, role_id, class_id, last_name, first_name, middle_name, email, password_hash, is_blocked, created_at) VALUES
-(1, 3, NULL, 'Морозов', 'Александр', 'Игоревич', 'admin@opora.local', '$2y$12$b5Oia9fjBGo8tXXQ5fMU/u725KusH91xVJMpQw/Ko6O17IaKsmLW2', 0, DATE_SUB(NOW(), INTERVAL 30 DAY)),
-(2, 2, NULL, 'Соколова', 'Елена', 'Викторовна', 'teacher@opora.local', '$2y$12$/HuIkDp/9k8Pv3D74Jx/zu8ZxsaoR1zozoJSFp0HSEr3azoW2mvgi', 0, DATE_SUB(NOW(), INTERVAL 25 DAY)),
-(3, 2, NULL, 'Сергеева', 'Ольга', 'Павловна', 'teacher2@opora.local', '$2y$12$/HuIkDp/9k8Pv3D74Jx/zu8ZxsaoR1zozoJSFp0HSEr3azoW2mvgi', 0, DATE_SUB(NOW(), INTERVAL 25 DAY));
+(1, 3, NULL, 'Морозов', 'Александр', 'Игоревич', 'admin@opora.local', '$2y$12$nxa2THlq3gvGVchEFEh7GuYdThhUEKN1YHyT7JwVrUMsHqL/orcWi', 0, DATE_SUB(NOW(), INTERVAL 30 DAY)),
+(2, 2, NULL, 'Соколова', 'Елена', 'Викторовна', 'teacher@opora.local', '$2y$12$xXTKjrUecweOVnWWBhuf.eYABCWWQlWzpKllO6MUv1/4LsP7EhVwC', 0, DATE_SUB(NOW(), INTERVAL 25 DAY)),
+(3, 2, NULL, 'Сергеева', 'Ольга', 'Павловна', 'teacher2@opora.local', '$2y$12$xXTKjrUecweOVnWWBhuf.eYABCWWQlWzpKllO6MUv1/4LsP7EhVwC', 0, DATE_SUB(NOW(), INTERVAL 25 DAY));
 
 -- Классы с кодами приглашения (раздел 14.4)
 INSERT INTO classes (id, name, academic_year, teacher_id, invite_code, created_at) VALUES
@@ -25,56 +25,56 @@ INSERT INTO classes (id, name, academic_year, teacher_id, invite_code, created_a
 
 -- Ученики: 26 в 10 А (Смирнов — демо, Орлов — заблокирован) и 24 в 10 Б
 INSERT INTO users (id, role_id, class_id, last_name, first_name, middle_name, email, password_hash, is_blocked, created_at) VALUES
-(4, 1, 1, 'Смирнов', 'Алексей', 'Андреевич', 'student@opora.local', '$2y$12$Ghkir9rkLV.vJj/gk2/9Y.MGEveAXBrhzg.jrTWmMryXgwj9Rq1eK', 0, DATE_SUB(NOW(), INTERVAL 11 DAY)),
-(5, 1, 1, 'Орлов', 'Денис', 'Максимович', 'd.orlov@study.opora.local', '$2y$12$Ghkir9rkLV.vJj/gk2/9Y.MGEveAXBrhzg.jrTWmMryXgwj9Rq1eK', 1, DATE_SUB(NOW(), INTERVAL 8 DAY)),
-(6, 1, 1, 'Волкова', 'Анна', 'Сергеевна', 'anna.volkova@study.opora.local', '$2y$12$Ghkir9rkLV.vJj/gk2/9Y.MGEveAXBrhzg.jrTWmMryXgwj9Rq1eK', 0, DATE_SUB(NOW(), INTERVAL 12 DAY)),
-(7, 1, 1, 'Иванов', 'Михаил', 'Петрович', 'mihail.ivanov@study.opora.local', '$2y$12$Ghkir9rkLV.vJj/gk2/9Y.MGEveAXBrhzg.jrTWmMryXgwj9Rq1eK', 0, DATE_SUB(NOW(), INTERVAL 11 DAY)),
-(8, 1, 1, 'Кузнецова', 'Мария', 'Александровна', 'mariya.kuznetsova@study.opora.local', '$2y$12$Ghkir9rkLV.vJj/gk2/9Y.MGEveAXBrhzg.jrTWmMryXgwj9Rq1eK', 0, DATE_SUB(NOW(), INTERVAL 8 DAY)),
-(9, 1, 1, 'Петров', 'Даниил', 'Олегович', 'daniil.petrov@study.opora.local', '$2y$12$Ghkir9rkLV.vJj/gk2/9Y.MGEveAXBrhzg.jrTWmMryXgwj9Rq1eK', 0, DATE_SUB(NOW(), INTERVAL 10 DAY)),
-(10, 1, 1, 'Соколова', 'София', 'Дмитриевна', 'sofiya.sokolova@study.opora.local', '$2y$12$Ghkir9rkLV.vJj/gk2/9Y.MGEveAXBrhzg.jrTWmMryXgwj9Rq1eK', 0, DATE_SUB(NOW(), INTERVAL 14 DAY)),
-(11, 1, 1, 'Морозова', 'Алина', 'Игоревна', 'alina.morozova@study.opora.local', '$2y$12$Ghkir9rkLV.vJj/gk2/9Y.MGEveAXBrhzg.jrTWmMryXgwj9Rq1eK', 0, DATE_SUB(NOW(), INTERVAL 12 DAY)),
-(12, 1, 1, 'Новикова', 'Дарья', 'Владимировна', 'darya.novikova@study.opora.local', '$2y$12$Ghkir9rkLV.vJj/gk2/9Y.MGEveAXBrhzg.jrTWmMryXgwj9Rq1eK', 0, DATE_SUB(NOW(), INTERVAL 10 DAY)),
-(13, 1, 1, 'Фёдоров', 'Кирилл', 'Андреевич', 'kirill.fedorov@study.opora.local', '$2y$12$Ghkir9rkLV.vJj/gk2/9Y.MGEveAXBrhzg.jrTWmMryXgwj9Rq1eK', 0, DATE_SUB(NOW(), INTERVAL 9 DAY)),
-(14, 1, 1, 'Михайлова', 'Полина', 'Романовна', 'polina.mihaylova@study.opora.local', '$2y$12$Ghkir9rkLV.vJj/gk2/9Y.MGEveAXBrhzg.jrTWmMryXgwj9Rq1eK', 0, DATE_SUB(NOW(), INTERVAL 12 DAY)),
-(15, 1, 1, 'Алексеев', 'Максим', 'Сергеевич', 'maksim.alekseev@study.opora.local', '$2y$12$Ghkir9rkLV.vJj/gk2/9Y.MGEveAXBrhzg.jrTWmMryXgwj9Rq1eK', 0, DATE_SUB(NOW(), INTERVAL 8 DAY)),
-(16, 1, 1, 'Лебедева', 'Алина', 'Павловна', 'alina.lebedeva@study.opora.local', '$2y$12$Ghkir9rkLV.vJj/gk2/9Y.MGEveAXBrhzg.jrTWmMryXgwj9Rq1eK', 0, DATE_SUB(NOW(), INTERVAL 8 DAY)),
-(17, 1, 1, 'Семёнов', 'Илья', 'Григорьевич', 'ilya.semenov@study.opora.local', '$2y$12$Ghkir9rkLV.vJj/gk2/9Y.MGEveAXBrhzg.jrTWmMryXgwj9Rq1eK', 0, DATE_SUB(NOW(), INTERVAL 11 DAY)),
-(18, 1, 1, 'Егорова', 'Виктория', 'Андреевна', 'viktoriya.egorova@study.opora.local', '$2y$12$Ghkir9rkLV.vJj/gk2/9Y.MGEveAXBrhzg.jrTWmMryXgwj9Rq1eK', 0, DATE_SUB(NOW(), INTERVAL 12 DAY)),
-(19, 1, 1, 'Павлов', 'Никита', 'Денисович', 'nikita.pavlov@study.opora.local', '$2y$12$Ghkir9rkLV.vJj/gk2/9Y.MGEveAXBrhzg.jrTWmMryXgwj9Rq1eK', 0, DATE_SUB(NOW(), INTERVAL 13 DAY)),
-(20, 1, 1, 'Козлова', 'Ева', 'Артёмовна', 'eva.kozlova@study.opora.local', '$2y$12$Ghkir9rkLV.vJj/gk2/9Y.MGEveAXBrhzg.jrTWmMryXgwj9Rq1eK', 0, DATE_SUB(NOW(), INTERVAL 12 DAY)),
-(21, 1, 1, 'Степанов', 'Марк', 'Валерьевич', 'mark.stepanov@study.opora.local', '$2y$12$Ghkir9rkLV.vJj/gk2/9Y.MGEveAXBrhzg.jrTWmMryXgwj9Rq1eK', 0, DATE_SUB(NOW(), INTERVAL 14 DAY)),
-(22, 1, 1, 'Николаева', 'Дарина', 'Олеговна', 'darina.nikolaeva@study.opora.local', '$2y$12$Ghkir9rkLV.vJj/gk2/9Y.MGEveAXBrhzg.jrTWmMryXgwj9Rq1eK', 0, DATE_SUB(NOW(), INTERVAL 11 DAY)),
-(23, 1, 1, 'Захаров', 'Тимофей', 'Львович', 'timofey.zaharov@study.opora.local', '$2y$12$Ghkir9rkLV.vJj/gk2/9Y.MGEveAXBrhzg.jrTWmMryXgwj9Rq1eK', 0, DATE_SUB(NOW(), INTERVAL 8 DAY)),
-(24, 1, 1, 'Беляева', 'Милана', 'Ильинична', 'milana.belyaeva@study.opora.local', '$2y$12$Ghkir9rkLV.vJj/gk2/9Y.MGEveAXBrhzg.jrTWmMryXgwj9Rq1eK', 0, DATE_SUB(NOW(), INTERVAL 13 DAY)),
-(25, 1, 1, 'Гусев', 'Артём', 'Максимович', 'artem.gusev@study.opora.local', '$2y$12$Ghkir9rkLV.vJj/gk2/9Y.MGEveAXBrhzg.jrTWmMryXgwj9Rq1eK', 0, DATE_SUB(NOW(), INTERVAL 9 DAY)),
-(26, 1, 1, 'Дмитриева', 'Елизавета', 'Ивановна', 'elizaveta.dmitrieva@study.opora.local', '$2y$12$Ghkir9rkLV.vJj/gk2/9Y.MGEveAXBrhzg.jrTWmMryXgwj9Rq1eK', 0, DATE_SUB(NOW(), INTERVAL 13 DAY)),
-(27, 1, 1, 'Романов', 'Влад', 'Алексеевич', 'vlad.romanov@study.opora.local', '$2y$12$Ghkir9rkLV.vJj/gk2/9Y.MGEveAXBrhzg.jrTWmMryXgwj9Rq1eK', 0, DATE_SUB(NOW(), INTERVAL 10 DAY)),
-(28, 1, 1, 'Тихонова', 'Ульяна', 'Марковна', 'ulyana.tihonova@study.opora.local', '$2y$12$Ghkir9rkLV.vJj/gk2/9Y.MGEveAXBrhzg.jrTWmMryXgwj9Rq1eK', 0, DATE_SUB(NOW(), INTERVAL 12 DAY)),
-(29, 1, 1, 'Крылов', 'Егор', 'Борисович', 'egor.krylov@study.opora.local', '$2y$12$Ghkir9rkLV.vJj/gk2/9Y.MGEveAXBrhzg.jrTWmMryXgwj9Rq1eK', 0, DATE_SUB(NOW(), INTERVAL 14 DAY)),
-(30, 1, 2, 'Васильева', 'Ева', 'Тимуровна', 'eva.vasileva@study.opora.local', '$2y$12$Ghkir9rkLV.vJj/gk2/9Y.MGEveAXBrhzg.jrTWmMryXgwj9Rq1eK', 0, DATE_SUB(NOW(), INTERVAL 10 DAY)),
-(31, 1, 2, 'Громов', 'Лев', 'Аркадьевич', 'lev.gromov@study.opora.local', '$2y$12$Ghkir9rkLV.vJj/gk2/9Y.MGEveAXBrhzg.jrTWmMryXgwj9Rq1eK', 0, DATE_SUB(NOW(), INTERVAL 10 DAY)),
-(32, 1, 2, 'Зайцева', 'Стефания', 'Даниловна', 'stefaniya.zaytseva@study.opora.local', '$2y$12$Ghkir9rkLV.vJj/gk2/9Y.MGEveAXBrhzg.jrTWmMryXgwj9Rq1eK', 0, DATE_SUB(NOW(), INTERVAL 8 DAY)),
-(33, 1, 2, 'Исаев', 'Глеб', 'Романович', 'gleb.isaev@study.opora.local', '$2y$12$Ghkir9rkLV.vJj/gk2/9Y.MGEveAXBrhzg.jrTWmMryXgwj9Rq1eK', 0, DATE_SUB(NOW(), INTERVAL 11 DAY)),
-(34, 1, 2, 'Карпова', 'Таисия', 'Львовна', 'taisiya.karpova@study.opora.local', '$2y$12$Ghkir9rkLV.vJj/gk2/9Y.MGEveAXBrhzg.jrTWmMryXgwj9Rq1eK', 0, DATE_SUB(NOW(), INTERVAL 14 DAY)),
-(35, 1, 2, 'Ковалёв', 'Данила', 'Оскарович', 'danila.kovalev@study.opora.local', '$2y$12$Ghkir9rkLV.vJj/gk2/9Y.MGEveAXBrhzg.jrTWmMryXgwj9Rq1eK', 0, DATE_SUB(NOW(), INTERVAL 12 DAY)),
-(36, 1, 2, 'Лапина', 'Аглая', 'Георгиевна', 'aglaya.lapina@study.opora.local', '$2y$12$Ghkir9rkLV.vJj/gk2/9Y.MGEveAXBrhzg.jrTWmMryXgwj9Rq1eK', 0, DATE_SUB(NOW(), INTERVAL 13 DAY)),
-(37, 1, 2, 'Мельников', 'Савва', 'Игоревич', 'savva.melnikov@study.opora.local', '$2y$12$Ghkir9rkLV.vJj/gk2/9Y.MGEveAXBrhzg.jrTWmMryXgwj9Rq1eK', 0, DATE_SUB(NOW(), INTERVAL 8 DAY)),
-(38, 1, 2, 'Носова', 'Вера', 'Лукинична', 'vera.nosova@study.opora.local', '$2y$12$Ghkir9rkLV.vJj/gk2/9Y.MGEveAXBrhzg.jrTWmMryXgwj9Rq1eK', 0, DATE_SUB(NOW(), INTERVAL 9 DAY)),
-(39, 1, 2, 'Осипов', 'Ярослав', 'Тигранович', 'yaroslav.osipov@study.opora.local', '$2y$12$Ghkir9rkLV.vJj/gk2/9Y.MGEveAXBrhzg.jrTWmMryXgwj9Rq1eK', 0, DATE_SUB(NOW(), INTERVAL 13 DAY)),
-(40, 1, 2, 'Прохорова', 'Злата', 'Аркадьевна', 'zlata.prohorova@study.opora.local', '$2y$12$Ghkir9rkLV.vJj/gk2/9Y.MGEveAXBrhzg.jrTWmMryXgwj9Rq1eK', 0, DATE_SUB(NOW(), INTERVAL 14 DAY)),
-(41, 1, 2, 'Родионов', 'Мирон', 'Феликсович', 'miron.rodionov@study.opora.local', '$2y$12$Ghkir9rkLV.vJj/gk2/9Y.MGEveAXBrhzg.jrTWmMryXgwj9Rq1eK', 0, DATE_SUB(NOW(), INTERVAL 9 DAY)),
-(42, 1, 2, 'Соловьёва', 'Любовь', 'Евгеньевна', 'lyubov.soloveva@study.opora.local', '$2y$12$Ghkir9rkLV.vJj/gk2/9Y.MGEveAXBrhzg.jrTWmMryXgwj9Rq1eK', 0, DATE_SUB(NOW(), INTERVAL 11 DAY)),
-(43, 1, 2, 'Тарасов', 'Аркадий', 'Валентинович', 'arkadiy.tarasov@study.opora.local', '$2y$12$Ghkir9rkLV.vJj/gk2/9Y.MGEveAXBrhzg.jrTWmMryXgwj9Rq1eK', 0, DATE_SUB(NOW(), INTERVAL 10 DAY)),
-(44, 1, 2, 'Устинова', 'Алиса', 'Матвеевна', 'alisa.ustinova@study.opora.local', '$2y$12$Ghkir9rkLV.vJj/gk2/9Y.MGEveAXBrhzg.jrTWmMryXgwj9Rq1eK', 0, DATE_SUB(NOW(), INTERVAL 9 DAY)),
-(45, 1, 2, 'Филиппов', 'Ефей', 'Вадимович', 'efey.filippov@study.opora.local', '$2y$12$Ghkir9rkLV.vJj/gk2/9Y.MGEveAXBrhzg.jrTWmMryXgwj9Rq1eK', 0, DATE_SUB(NOW(), INTERVAL 8 DAY)),
-(46, 1, 2, 'Харитонова', 'Софья', 'Платоновна', 'sofya.haritonova@study.opora.local', '$2y$12$Ghkir9rkLV.vJj/gk2/9Y.MGEveAXBrhzg.jrTWmMryXgwj9Rq1eK', 0, DATE_SUB(NOW(), INTERVAL 9 DAY)),
-(47, 1, 2, 'Царёв', 'Тихон', 'Вячеславович', 'tihon.tsarev@study.opora.local', '$2y$12$Ghkir9rkLV.vJj/gk2/9Y.MGEveAXBrhzg.jrTWmMryXgwj9Rq1eK', 0, DATE_SUB(NOW(), INTERVAL 12 DAY)),
-(48, 1, 2, 'Чернова', 'Владислава', 'Родионовна', 'vladislava.chernova@study.opora.local', '$2y$12$Ghkir9rkLV.vJj/gk2/9Y.MGEveAXBrhzg.jrTWmMryXgwj9Rq1eK', 0, DATE_SUB(NOW(), INTERVAL 12 DAY)),
-(49, 1, 2, 'Шилов', 'Платон', 'Германович', 'platon.shilov@study.opora.local', '$2y$12$Ghkir9rkLV.vJj/gk2/9Y.MGEveAXBrhzg.jrTWmMryXgwj9Rq1eK', 0, DATE_SUB(NOW(), INTERVAL 11 DAY)),
-(50, 1, 2, 'Щербакова', 'Есения', 'Львовна', 'eseniya.scherbakova@study.opora.local', '$2y$12$Ghkir9rkLV.vJj/gk2/9Y.MGEveAXBrhzg.jrTWmMryXgwj9Rq1eK', 0, DATE_SUB(NOW(), INTERVAL 9 DAY)),
-(51, 1, 2, 'Юдин', 'Всеволод', 'Аркадьевич', 'vsevolod.yudin@study.opora.local', '$2y$12$Ghkir9rkLV.vJj/gk2/9Y.MGEveAXBrhzg.jrTWmMryXgwj9Rq1eK', 0, DATE_SUB(NOW(), INTERVAL 14 DAY)),
-(52, 1, 2, 'Яковлева', 'Ника', 'Павловна', 'nika.yakovleva@study.opora.local', '$2y$12$Ghkir9rkLV.vJj/gk2/9Y.MGEveAXBrhzg.jrTWmMryXgwj9Rq1eK', 0, DATE_SUB(NOW(), INTERVAL 12 DAY)),
-(53, 1, 2, 'Антонов', 'Святослав', 'Демидович', 'svyatoslav.antonov@study.opora.local', '$2y$12$Ghkir9rkLV.vJj/gk2/9Y.MGEveAXBrhzg.jrTWmMryXgwj9Rq1eK', 0, DATE_SUB(NOW(), INTERVAL 8 DAY));
+(4, 1, 1, 'Смирнов', 'Алексей', 'Андреевич', 'student@opora.local', '$2y$12$OprFqpWCdE0JNdISoG4HEevKU7ueslKHwtvol//QV0vPjE.B.W0NC', 0, DATE_SUB(NOW(), INTERVAL 10 DAY)),
+(5, 1, 1, 'Орлов', 'Денис', 'Максимович', 'd.orlov@study.opora.local', '$2y$12$OprFqpWCdE0JNdISoG4HEevKU7ueslKHwtvol//QV0vPjE.B.W0NC', 1, DATE_SUB(NOW(), INTERVAL 11 DAY)),
+(6, 1, 1, 'Волкова', 'Анна', 'Сергеевна', 'anna.volkova@study.opora.local', '$2y$12$OprFqpWCdE0JNdISoG4HEevKU7ueslKHwtvol//QV0vPjE.B.W0NC', 0, DATE_SUB(NOW(), INTERVAL 8 DAY)),
+(7, 1, 1, 'Иванов', 'Михаил', 'Петрович', 'mihail.ivanov@study.opora.local', '$2y$12$OprFqpWCdE0JNdISoG4HEevKU7ueslKHwtvol//QV0vPjE.B.W0NC', 0, DATE_SUB(NOW(), INTERVAL 10 DAY)),
+(8, 1, 1, 'Кузнецова', 'Мария', 'Александровна', 'mariya.kuznetsova@study.opora.local', '$2y$12$OprFqpWCdE0JNdISoG4HEevKU7ueslKHwtvol//QV0vPjE.B.W0NC', 0, DATE_SUB(NOW(), INTERVAL 12 DAY)),
+(9, 1, 1, 'Петров', 'Даниил', 'Олегович', 'daniil.petrov@study.opora.local', '$2y$12$OprFqpWCdE0JNdISoG4HEevKU7ueslKHwtvol//QV0vPjE.B.W0NC', 0, DATE_SUB(NOW(), INTERVAL 12 DAY)),
+(10, 1, 1, 'Соколова', 'София', 'Дмитриевна', 'sofiya.sokolova@study.opora.local', '$2y$12$OprFqpWCdE0JNdISoG4HEevKU7ueslKHwtvol//QV0vPjE.B.W0NC', 0, DATE_SUB(NOW(), INTERVAL 8 DAY)),
+(11, 1, 1, 'Морозова', 'Алина', 'Игоревна', 'alina.morozova@study.opora.local', '$2y$12$OprFqpWCdE0JNdISoG4HEevKU7ueslKHwtvol//QV0vPjE.B.W0NC', 0, DATE_SUB(NOW(), INTERVAL 9 DAY)),
+(12, 1, 1, 'Новикова', 'Дарья', 'Владимировна', 'darya.novikova@study.opora.local', '$2y$12$OprFqpWCdE0JNdISoG4HEevKU7ueslKHwtvol//QV0vPjE.B.W0NC', 0, DATE_SUB(NOW(), INTERVAL 10 DAY)),
+(13, 1, 1, 'Фёдоров', 'Кирилл', 'Андреевич', 'kirill.fedorov@study.opora.local', '$2y$12$OprFqpWCdE0JNdISoG4HEevKU7ueslKHwtvol//QV0vPjE.B.W0NC', 0, DATE_SUB(NOW(), INTERVAL 8 DAY)),
+(14, 1, 1, 'Михайлова', 'Полина', 'Романовна', 'polina.mihaylova@study.opora.local', '$2y$12$OprFqpWCdE0JNdISoG4HEevKU7ueslKHwtvol//QV0vPjE.B.W0NC', 0, DATE_SUB(NOW(), INTERVAL 11 DAY)),
+(15, 1, 1, 'Алексеев', 'Максим', 'Сергеевич', 'maksim.alekseev@study.opora.local', '$2y$12$OprFqpWCdE0JNdISoG4HEevKU7ueslKHwtvol//QV0vPjE.B.W0NC', 0, DATE_SUB(NOW(), INTERVAL 11 DAY)),
+(16, 1, 1, 'Лебедева', 'Алина', 'Павловна', 'alina.lebedeva@study.opora.local', '$2y$12$OprFqpWCdE0JNdISoG4HEevKU7ueslKHwtvol//QV0vPjE.B.W0NC', 0, DATE_SUB(NOW(), INTERVAL 9 DAY)),
+(17, 1, 1, 'Семёнов', 'Илья', 'Григорьевич', 'ilya.semenov@study.opora.local', '$2y$12$OprFqpWCdE0JNdISoG4HEevKU7ueslKHwtvol//QV0vPjE.B.W0NC', 0, DATE_SUB(NOW(), INTERVAL 13 DAY)),
+(18, 1, 1, 'Егорова', 'Виктория', 'Андреевна', 'viktoriya.egorova@study.opora.local', '$2y$12$OprFqpWCdE0JNdISoG4HEevKU7ueslKHwtvol//QV0vPjE.B.W0NC', 0, DATE_SUB(NOW(), INTERVAL 10 DAY)),
+(19, 1, 1, 'Павлов', 'Никита', 'Денисович', 'nikita.pavlov@study.opora.local', '$2y$12$OprFqpWCdE0JNdISoG4HEevKU7ueslKHwtvol//QV0vPjE.B.W0NC', 0, DATE_SUB(NOW(), INTERVAL 13 DAY)),
+(20, 1, 1, 'Козлова', 'Ева', 'Артёмовна', 'eva.kozlova@study.opora.local', '$2y$12$OprFqpWCdE0JNdISoG4HEevKU7ueslKHwtvol//QV0vPjE.B.W0NC', 0, DATE_SUB(NOW(), INTERVAL 10 DAY)),
+(21, 1, 1, 'Степанов', 'Марк', 'Валерьевич', 'mark.stepanov@study.opora.local', '$2y$12$OprFqpWCdE0JNdISoG4HEevKU7ueslKHwtvol//QV0vPjE.B.W0NC', 0, DATE_SUB(NOW(), INTERVAL 13 DAY)),
+(22, 1, 1, 'Николаева', 'Дарина', 'Олеговна', 'darina.nikolaeva@study.opora.local', '$2y$12$OprFqpWCdE0JNdISoG4HEevKU7ueslKHwtvol//QV0vPjE.B.W0NC', 0, DATE_SUB(NOW(), INTERVAL 11 DAY)),
+(23, 1, 1, 'Захаров', 'Тимофей', 'Львович', 'timofey.zaharov@study.opora.local', '$2y$12$OprFqpWCdE0JNdISoG4HEevKU7ueslKHwtvol//QV0vPjE.B.W0NC', 0, DATE_SUB(NOW(), INTERVAL 9 DAY)),
+(24, 1, 1, 'Беляева', 'Милана', 'Ильинична', 'milana.belyaeva@study.opora.local', '$2y$12$OprFqpWCdE0JNdISoG4HEevKU7ueslKHwtvol//QV0vPjE.B.W0NC', 0, DATE_SUB(NOW(), INTERVAL 10 DAY)),
+(25, 1, 1, 'Гусев', 'Артём', 'Максимович', 'artem.gusev@study.opora.local', '$2y$12$OprFqpWCdE0JNdISoG4HEevKU7ueslKHwtvol//QV0vPjE.B.W0NC', 0, DATE_SUB(NOW(), INTERVAL 8 DAY)),
+(26, 1, 1, 'Дмитриева', 'Елизавета', 'Ивановна', 'elizaveta.dmitrieva@study.opora.local', '$2y$12$OprFqpWCdE0JNdISoG4HEevKU7ueslKHwtvol//QV0vPjE.B.W0NC', 0, DATE_SUB(NOW(), INTERVAL 13 DAY)),
+(27, 1, 1, 'Романов', 'Влад', 'Алексеевич', 'vlad.romanov@study.opora.local', '$2y$12$OprFqpWCdE0JNdISoG4HEevKU7ueslKHwtvol//QV0vPjE.B.W0NC', 0, DATE_SUB(NOW(), INTERVAL 10 DAY)),
+(28, 1, 1, 'Тихонова', 'Ульяна', 'Марковна', 'ulyana.tihonova@study.opora.local', '$2y$12$OprFqpWCdE0JNdISoG4HEevKU7ueslKHwtvol//QV0vPjE.B.W0NC', 0, DATE_SUB(NOW(), INTERVAL 11 DAY)),
+(29, 1, 1, 'Крылов', 'Егор', 'Борисович', 'egor.krylov@study.opora.local', '$2y$12$OprFqpWCdE0JNdISoG4HEevKU7ueslKHwtvol//QV0vPjE.B.W0NC', 0, DATE_SUB(NOW(), INTERVAL 14 DAY)),
+(30, 1, 2, 'Васильева', 'Ева', 'Тимуровна', 'eva.vasileva@study.opora.local', '$2y$12$OprFqpWCdE0JNdISoG4HEevKU7ueslKHwtvol//QV0vPjE.B.W0NC', 0, DATE_SUB(NOW(), INTERVAL 9 DAY)),
+(31, 1, 2, 'Громов', 'Лев', 'Аркадьевич', 'lev.gromov@study.opora.local', '$2y$12$OprFqpWCdE0JNdISoG4HEevKU7ueslKHwtvol//QV0vPjE.B.W0NC', 0, DATE_SUB(NOW(), INTERVAL 9 DAY)),
+(32, 1, 2, 'Зайцева', 'Стефания', 'Даниловна', 'stefaniya.zaytseva@study.opora.local', '$2y$12$OprFqpWCdE0JNdISoG4HEevKU7ueslKHwtvol//QV0vPjE.B.W0NC', 0, DATE_SUB(NOW(), INTERVAL 8 DAY)),
+(33, 1, 2, 'Исаев', 'Глеб', 'Романович', 'gleb.isaev@study.opora.local', '$2y$12$OprFqpWCdE0JNdISoG4HEevKU7ueslKHwtvol//QV0vPjE.B.W0NC', 0, DATE_SUB(NOW(), INTERVAL 9 DAY)),
+(34, 1, 2, 'Карпова', 'Таисия', 'Львовна', 'taisiya.karpova@study.opora.local', '$2y$12$OprFqpWCdE0JNdISoG4HEevKU7ueslKHwtvol//QV0vPjE.B.W0NC', 0, DATE_SUB(NOW(), INTERVAL 14 DAY)),
+(35, 1, 2, 'Ковалёв', 'Данила', 'Оскарович', 'danila.kovalev@study.opora.local', '$2y$12$OprFqpWCdE0JNdISoG4HEevKU7ueslKHwtvol//QV0vPjE.B.W0NC', 0, DATE_SUB(NOW(), INTERVAL 9 DAY)),
+(36, 1, 2, 'Лапина', 'Аглая', 'Георгиевна', 'aglaya.lapina@study.opora.local', '$2y$12$OprFqpWCdE0JNdISoG4HEevKU7ueslKHwtvol//QV0vPjE.B.W0NC', 0, DATE_SUB(NOW(), INTERVAL 8 DAY)),
+(37, 1, 2, 'Мельников', 'Савва', 'Игоревич', 'savva.melnikov@study.opora.local', '$2y$12$OprFqpWCdE0JNdISoG4HEevKU7ueslKHwtvol//QV0vPjE.B.W0NC', 0, DATE_SUB(NOW(), INTERVAL 10 DAY)),
+(38, 1, 2, 'Носова', 'Вера', 'Лукинична', 'vera.nosova@study.opora.local', '$2y$12$OprFqpWCdE0JNdISoG4HEevKU7ueslKHwtvol//QV0vPjE.B.W0NC', 0, DATE_SUB(NOW(), INTERVAL 10 DAY)),
+(39, 1, 2, 'Осипов', 'Ярослав', 'Тигранович', 'yaroslav.osipov@study.opora.local', '$2y$12$OprFqpWCdE0JNdISoG4HEevKU7ueslKHwtvol//QV0vPjE.B.W0NC', 0, DATE_SUB(NOW(), INTERVAL 8 DAY)),
+(40, 1, 2, 'Прохорова', 'Злата', 'Аркадьевна', 'zlata.prohorova@study.opora.local', '$2y$12$OprFqpWCdE0JNdISoG4HEevKU7ueslKHwtvol//QV0vPjE.B.W0NC', 0, DATE_SUB(NOW(), INTERVAL 13 DAY)),
+(41, 1, 2, 'Родионов', 'Мирон', 'Феликсович', 'miron.rodionov@study.opora.local', '$2y$12$OprFqpWCdE0JNdISoG4HEevKU7ueslKHwtvol//QV0vPjE.B.W0NC', 0, DATE_SUB(NOW(), INTERVAL 8 DAY)),
+(42, 1, 2, 'Соловьёва', 'Любовь', 'Евгеньевна', 'lyubov.soloveva@study.opora.local', '$2y$12$OprFqpWCdE0JNdISoG4HEevKU7ueslKHwtvol//QV0vPjE.B.W0NC', 0, DATE_SUB(NOW(), INTERVAL 9 DAY)),
+(43, 1, 2, 'Тарасов', 'Аркадий', 'Валентинович', 'arkadiy.tarasov@study.opora.local', '$2y$12$OprFqpWCdE0JNdISoG4HEevKU7ueslKHwtvol//QV0vPjE.B.W0NC', 0, DATE_SUB(NOW(), INTERVAL 8 DAY)),
+(44, 1, 2, 'Устинова', 'Алиса', 'Матвеевна', 'alisa.ustinova@study.opora.local', '$2y$12$OprFqpWCdE0JNdISoG4HEevKU7ueslKHwtvol//QV0vPjE.B.W0NC', 0, DATE_SUB(NOW(), INTERVAL 13 DAY)),
+(45, 1, 2, 'Филиппов', 'Ефей', 'Вадимович', 'efey.filippov@study.opora.local', '$2y$12$OprFqpWCdE0JNdISoG4HEevKU7ueslKHwtvol//QV0vPjE.B.W0NC', 0, DATE_SUB(NOW(), INTERVAL 14 DAY)),
+(46, 1, 2, 'Харитонова', 'Софья', 'Платоновна', 'sofya.haritonova@study.opora.local', '$2y$12$OprFqpWCdE0JNdISoG4HEevKU7ueslKHwtvol//QV0vPjE.B.W0NC', 0, DATE_SUB(NOW(), INTERVAL 11 DAY)),
+(47, 1, 2, 'Царёв', 'Тихон', 'Вячеславович', 'tihon.tsarev@study.opora.local', '$2y$12$OprFqpWCdE0JNdISoG4HEevKU7ueslKHwtvol//QV0vPjE.B.W0NC', 0, DATE_SUB(NOW(), INTERVAL 11 DAY)),
+(48, 1, 2, 'Чернова', 'Владислава', 'Родионовна', 'vladislava.chernova@study.opora.local', '$2y$12$OprFqpWCdE0JNdISoG4HEevKU7ueslKHwtvol//QV0vPjE.B.W0NC', 0, DATE_SUB(NOW(), INTERVAL 12 DAY)),
+(49, 1, 2, 'Шилов', 'Платон', 'Германович', 'platon.shilov@study.opora.local', '$2y$12$OprFqpWCdE0JNdISoG4HEevKU7ueslKHwtvol//QV0vPjE.B.W0NC', 0, DATE_SUB(NOW(), INTERVAL 10 DAY)),
+(50, 1, 2, 'Щербакова', 'Есения', 'Львовна', 'eseniya.scherbakova@study.opora.local', '$2y$12$OprFqpWCdE0JNdISoG4HEevKU7ueslKHwtvol//QV0vPjE.B.W0NC', 0, DATE_SUB(NOW(), INTERVAL 12 DAY)),
+(51, 1, 2, 'Юдин', 'Всеволод', 'Аркадьевич', 'vsevolod.yudin@study.opora.local', '$2y$12$OprFqpWCdE0JNdISoG4HEevKU7ueslKHwtvol//QV0vPjE.B.W0NC', 0, DATE_SUB(NOW(), INTERVAL 13 DAY)),
+(52, 1, 2, 'Яковлева', 'Ника', 'Павловна', 'nika.yakovleva@study.opora.local', '$2y$12$OprFqpWCdE0JNdISoG4HEevKU7ueslKHwtvol//QV0vPjE.B.W0NC', 0, DATE_SUB(NOW(), INTERVAL 10 DAY)),
+(53, 1, 2, 'Антонов', 'Святослав', 'Демидович', 'svyatoslav.antonov@study.opora.local', '$2y$12$OprFqpWCdE0JNdISoG4HEevKU7ueslKHwtvol//QV0vPjE.B.W0NC', 0, DATE_SUB(NOW(), INTERVAL 9 DAY));
 
 -- Тема курса
 INSERT INTO topics (id, title, description, subject, grade, created_by, created_at) VALUES
@@ -692,7 +692,6 @@ INSERT INTO notifications (id, user_id, type, title, message, link, is_read, cre
 -- Настройки (notifications_enabled = 1: seed демонстрирует P1, раздел 16)
 INSERT INTO settings (setting_key, setting_value, updated_at) VALUES
 ('academic_year', '2026/2027', NOW()),
-('site_name', 'Опора', NOW()),
 ('registration_open', '1', NOW()),
 ('notifications_enabled', '1', NOW());
 

@@ -30,7 +30,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         // сразу вход после регистрации (раздел 4.1)
         session_regenerate_id(true);
         $_SESSION['user_id'] = (int) $result;
-        flash_add('success', 'Аккаунт создан. Добро пожаловать в «Опору»!');
+        flash_add('success', 'Аккаунт создан. Добро пожаловать!');
         redirect('dashboard.php');
     }
     $errors = $result;
@@ -46,14 +46,12 @@ $err = fn(string $key) => isset($errors[$key])
 
 $content = '<div class="auth-shell">
     <div class="auth-brand">
-        <div class="logo-row"><div class="logo-mark">Оп</div><div class="brand-name">опора</div></div>
         <div class="tagline">учиться получается</div>
         <h1>Учиться получается</h1>
         <p class="sub">Информатика для 10 класса: теория, тесты и обратная связь в одном месте.</p>
         <ul class="auth-points">
             <li>Теория и тесты в одном месте</li>
             <li>Оценки и прогресс всегда под рукой</li>
-            
         </ul>
     </div>
     <div class="auth-side">

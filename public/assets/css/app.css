@@ -35,14 +35,7 @@ img { max-width: 100%; }
     margin: 0 auto;
     padding: 28px var(--content-pad) 48px;
 }
-.sidebar-brand { display: flex; gap: 12px; align-items: center; padding: 4px 8px; }
-.logo-mark {
-    width: 44px; height: 44px; border-radius: 10px;
-    background: var(--accent); color: var(--ink-900);
-    display: grid; place-items: center;
-    font-family: var(--font-head); font-weight: 700; font-size: 20px;
-}
-.brand-name { font-family: var(--font-head); font-weight: 700; font-size: 20px; letter-spacing: .5px; }
+.sidebar-brand { display: flex; gap: 12px; align-items: center; min-height: 44px; padding: 4px 8px; }
 .brand-tagline { font-size: var(--fs-caption); color: rgba(255,255,255,.55); }
 .nav { display: flex; flex-direction: column; gap: 2px; }
 .nav-label {

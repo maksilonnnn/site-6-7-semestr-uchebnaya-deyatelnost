@@ -23,16 +23,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 $content = <<<'HTML'
 <div class="auth-shell">
     <div class="auth-brand">
-        <div class="logo-row">
-            <div class="logo-mark">Оп</div>
-            <div class="brand-name">опора</div>
-        </div>
         <h1>Учиться получается</h1>
         <p class="sub">Информатика для 10 класса: теория, тесты и обратная связь в одном месте.</p>
         <ul class="auth-points">
             <li>Теория и тесты в одном месте</li>
             <li>Оценки и прогресс всегда под рукой</li>
-            
         </ul>
     </div>
     <div class="auth-side">
