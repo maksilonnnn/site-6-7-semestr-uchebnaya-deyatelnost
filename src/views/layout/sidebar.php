@@ -45,11 +45,10 @@ if ($role === 'teacher'): ?>
 </div>
 
 <nav class="nav sidebar-bottom">
-    <a href="<?= e(url('help.php')) ?>" class="nav-item <?= $active === 'help' ? 'is-active' : '' ?>">Помощь</a>
     <?php if ($user): ?>
-        <form method="post" action="<?= e(url('logout.php')) ?>">
+        <form method="post" action="<?= e(url('logout.php')) ?>" id="logout-form">
             <input type="hidden" name="csrf_token" value="<?= e(csrf_token()) ?>">
-            <button type="submit" class="nav-item nav-btn">Выйти</button>
+            <button type="button" class="nav-item nav-btn" data-modal-open="logout-modal">Выйти</button>
         </form>
     <?php endif; ?>
 </nav>

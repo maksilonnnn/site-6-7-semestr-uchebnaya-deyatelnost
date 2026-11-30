@@ -55,4 +55,21 @@
             if (modal) { modal.classList.remove("is-open"); }
         });
     });
+    // Клик по затемнённому фону закрывает модалку
+    document.querySelectorAll("[data-modal]").forEach(function (modal) {
+        modal.addEventListener("click", function (e) {
+            if (e.target === modal) { modal.classList.remove("is-open"); }
+        });
+    });
+
+    // Подтверждение выхода: кнопка в модалке отправляет форму выхода
+    var logoutConfirm = document.getElementById("logout-confirm");
+    var logoutForm = document.getElementById("logout-form");
+    if (logoutConfirm && logoutForm) {
+        logoutConfirm.addEventListener("click", function () {
+            logoutConfirm.disabled = true;
+            logoutConfirm.textContent = "Выходим…";
+            logoutForm.submit();
+        });
+    }
 })();

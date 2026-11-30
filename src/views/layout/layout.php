@@ -8,8 +8,9 @@ if (!isset($user)) {
 }
 $title = $title ?? 'Страница';
 $active = $active ?? '';
+$notifEnabled = $user && notifications_enabled();
 $notifCount = null;
-if ($user && notifications_enabled()) {
+if ($notifEnabled) {
     $notifCount = (int) db_val('SELECT COUNT(*) FROM notifications WHERE user_id = ? AND is_read = 0', [$user['id']]);
 }
 ?>
@@ -19,16 +20,12 @@ if ($user && notifications_enabled()) {
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title><?= e($title) ?></title>
+    <script>window.OPORA = { base: <?= json_encode(base_url()) ?>, csrf: <?= json_encode(csrf_token()) ?>, notif: <?= $notifEnabled ? 'true' : 'false' ?> };</script>
     <link rel="stylesheet" href="<?= e(asset('css/tokens.css')) ?>">
     <link rel="stylesheet" href="<?= e(asset('css/app.css')) ?>">
 </head>
 <body class="app">
     <aside class="sidebar">
-        <div class="sidebar-brand">
-            <div>
-                <div class="brand-tagline">учиться получается</div>
-            </div>
-        </div>
         <?php render('layout/sidebar.php', ['user' => $user, 'active' => $active]); ?>
     </aside>
     <div class="main">
@@ -40,7 +37,7 @@ if ($user && notifications_enabled()) {
             <?= $content ?? '' ?>
         </main>
     </div>
-    <?php if ($user && notifications_enabled()): ?>
+    <?php if ($notifEnabled): ?>
         <div class="notif-panel" id="notif-panel" hidden>
             <div class="notif-head">
                 <strong>Уведомления</strong>
@@ -51,9 +48,20 @@ if ($user && notifications_enabled()) {
             </div>
         </div>
     <?php endif; ?>
-    <script>window.OPORA = { base: <?= json_encode(base_url()) ?>, csrf: <?= json_encode(csrf_token()) ?>, notif: <?= ($user && notifications_enabled()) ? 'true' : 'false' ?> };</script>
+    <?php if ($user): ?>
+        <div class="modal" id="logout-modal" data-modal role="dialog" aria-modal="true" aria-labelledby="logout-modal-title">
+            <div class="modal-card">
+                <h3 id="logout-modal-title">Выйти из аккаунта?</h3>
+                <p class="modal-text">Сессия завершится. Чтобы вернуться, снова введите email и пароль.</p>
+                <div class="modal-actions">
+                    <button type="button" class="btn btn-ghost" data-modal-close>Отмена</button>
+                    <button type="button" class="btn btn-primary" id="logout-confirm">Выйти</button>
+                </div>
+            </div>
+        </div>
+    <?php endif; ?>
     <script src="<?= e(asset('js/app.js')) ?>"></script>
-    <?php if ($user && notifications_enabled()): ?>
+    <?php if ($notifEnabled): ?>
         <script src="<?= e(asset('js/notifications.js')) ?>"></script>
     <?php endif; ?>
 </body>

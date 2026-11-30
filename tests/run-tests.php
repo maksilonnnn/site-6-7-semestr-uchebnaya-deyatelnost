@@ -652,6 +652,36 @@ t('страница регистрации: центрированная кар�
     assert_not_contains($body, 'Информатика для 10 класса');
 });
 
+t('страница теста: window.OPORA объявлен раньше test.js (иначе кнопка «Завершить» мертва)', function () {
+    $c = new TestHttpClient();
+    [, $lp] = $c->request('GET', $GLOBALS['__BASE'] . '/login.php');
+    $c->request('POST', $GLOBALS['__BASE'] . '/login.php',
+        ['body' => ['email' => 'student@opora.local', 'password' => 'Student123!', 'csrf_token' => $c->csrfFrom($lp)]]);
+    [$st, $body] = $c->request('GET', $GLOBALS['__BASE'] . '/test.php?id=1');
+    assert_same(200, $st);
+    $opora = strpos($body, 'window.OPORA');
+    $script = strpos($body, 'js/test.js');
+    assert_true($opora !== false, 'window.OPORA должен быть на странице');
+    assert_true($script !== false, 'test.js должен подключаться');
+    assert_true($opora < $script, 'window.OPORA должен идти до test.js — иначе скрипт падает');
+});
+
+t('дашборд: нет слогана в сайдбаре и ссылки «Помощь», есть модалка выхода', function () {
+    $c = new TestHttpClient();
+    [, $lp] = $c->request('GET', $GLOBALS['__BASE'] . '/login.php');
+    $c->request('POST', $GLOBALS['__BASE'] . '/login.php',
+        ['body' => ['email' => 'student@opora.local', 'password' => 'Student123!', 'csrf_token' => $c->csrfFrom($lp)]]);
+    [$st, $body] = $c->request('GET', $GLOBALS['__BASE'] . '/dashboard.php');
+    assert_same(200, $st);
+    assert_not_contains($body, 'учиться получается', 'слоган убран из сайдбара');
+    assert_not_contains($body, 'help.php', 'ссылок на help.php больше нет');
+    assert_not_contains($body, 'Помощь', 'пункт меню «Помощь» удалён');
+    assert_contains($body, 'id="logout-modal"', 'модалка подтверждения выхода отрендерена');
+    assert_contains($body, 'id="logout-confirm"', 'в модалке есть кнопка подтверждения');
+    assert_contains($body, 'Выйти из аккаунта?', 'понятный вопрос перед выходом');
+    assert_true(!is_file(dirname(__DIR__) . '/public/help.php'), 'файл help.php удалён');
+});
+
 t('CSRF: POST без токена — 403 (раздел 11.4)', function () {
     $c = new TestHttpClient();
     [$st] = $c->request('POST', $GLOBALS['__BASE'] . '/login.php', ['body' => ['email' => 'x@x.ru', 'password' => 'Nope123!']]);
