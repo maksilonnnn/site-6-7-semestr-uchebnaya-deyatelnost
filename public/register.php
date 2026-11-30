@@ -77,7 +77,7 @@ $content .= '<form method="post" data-loading>' . csrf_field() . '
         <input type="email" id="email" name="email" placeholder="example@mail.com" value="' . e($old['email']) . '" required>' . $err('email') . '</div>
     <div class="field"><label for="password">Пароль</label>
         <input type="password" id="password" name="password" placeholder="Минимум 8 символов" required>
-        <div class="hint">8–72 байта, минимум буква, цифра и спецсимвол</div>' . $err('password') . '</div>
+        ' . $err('password') . '</div>
     <div class="field"><label for="password_confirm">Повторите пароль</label>
         <input type="password" id="password_confirm" name="password_confirm" placeholder="Ещё раз" required>' . $err('password_confirm') . '</div>
     <button type="submit" class="btn btn-primary" style="width:100%">Зарегистрироваться</button>
