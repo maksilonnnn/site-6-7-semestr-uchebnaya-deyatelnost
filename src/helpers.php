@@ -212,6 +212,20 @@ function generate_invite_code(): string
     return $code;
 }
 
+/** Уникальный код класса: генерируется, пока не окажется свободным. */
+function generate_unique_invite_code(?int $exceptClassId = null): string
+{
+    do {
+        $code = generate_invite_code();
+        $busy = db_val(
+            'SELECT id FROM classes WHERE invite_code = ?'
+                . ($exceptClassId ? ' AND id != ' . (int) $exceptClassId : ''),
+            [$code]
+        );
+    } while ($busy);
+    return $code;
+}
+
 /** Учебный год формата 2026/2027. */
 function valid_academic_year(string $value): bool
 {
