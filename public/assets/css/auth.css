@@ -1,5 +1,8 @@
-/* «Опора» — стили входа и регистрации (двухколоночный экран, раздел 7.5–7.6) */
+/* стили входа и регистрации (двухколоночный экран, раздел 7.5–7.6) */
 .auth-shell { min-height: 100vh; display: grid; grid-template-columns: minmax(320px, 5fr) 7fr; }
+.auth-single { grid-template-columns: 1fr; }
+.auth-title-center { text-align: center; }
+.auth-card .auth-title-center { margin-bottom: 20px; }
 .auth-brand {
     background: var(--ink-900); color: #fff;
     padding: 56px 48px; display: flex; flex-direction: column; justify-content: center; gap: 16px;

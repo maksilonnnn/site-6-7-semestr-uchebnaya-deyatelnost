@@ -633,12 +633,12 @@ t('гостю недоступны личные страницы: редирек
     assert_contains($h, 'login.php', 'редирект на страницу входа');
 });
 
-t('страница входа: двухколоночный экран с брендом (7.5)', function () {
+t('страница входа: центрированная карточка без промо-панели (7.5)', function () {
     $c = new TestHttpClient();
     [$st, $body] = $c->request('GET', $GLOBALS['__BASE'] . '/login.php');
     assert_same(200, $st);
-    assert_contains($body, 'Вход в аккаунт');
-    assert_contains($body, 'Учиться получается');
+    assert_contains($body, 'Вход в аккаунт сервиса');
+    assert_not_contains($body, 'auth-brand');
     assert_contains($body, 'example@mail.com');
 });
 
