@@ -88,25 +88,57 @@ function cleanup(string $sql, array $params = []): void
 }
 
 /**
- * Полный сброс seed-фикстур: удаляет всё, что могло остаться от предыдущих
- * прогонов (в том числе аварийных), и восстанавливает seed-состояние.
+ * id аккаунтов, созданных только тестами. Реальных пользователей
+ * (зарегистрированных через сайт) здесь быть не должно — их нельзя удалять.
+ */
+function test_user_ids(): array
+{
+    $rows = db_all(
+        'SELECT id FROM users WHERE email LIKE "%@test.opora.local" OR email LIKE "%@test.local"'
+    );
+    return array_map(static fn(array $r): int => (int) $r['id'], $rows);
+}
+
+/**
+ * Сброс только тестовых артефактов и восстановление seed-фикстур.
+ * ВАЖНО: сброс не должен удалять аккаунты и данные реальных пользователей:
+ * никаких DELETE ... WHERE id > N — только тестовые email и фиксированные id.
  */
 function fixtures_reset(): void
 {
-    // созданные тестами пользователи (seed: id 1..53)
-    cleanup('DELETE FROM attempt_answers WHERE attempt_id IN (SELECT id FROM test_attempts WHERE id > 3 OR student_id > 53)');
-    cleanup('DELETE FROM test_attempts WHERE id > 3 OR student_id > 53');
-    cleanup('DELETE FROM lesson_progress WHERE student_id > 53 OR (student_id = ? AND lesson_id = 2)', [$GLOBALS['VOLKOVA']]);
+    // 1. Пользователи, созданные тестами, и всё, что от них зависит
+    $ids = test_user_ids();
+    if ($ids) {
+        $in = implode(',', array_fill(0, count($ids), '?'));
+        cleanup("DELETE FROM attempt_answers WHERE attempt_id IN (SELECT id FROM test_attempts WHERE student_id IN ($in))", $ids);
+        cleanup("DELETE FROM test_attempts WHERE student_id IN ($in)", $ids);
+        cleanup("DELETE FROM lesson_progress WHERE student_id IN ($in)", $ids);
+        cleanup("DELETE FROM grades WHERE student_id IN ($in)", $ids);
+        cleanup("DELETE FROM notifications WHERE user_id IN ($in)", $ids);
+        cleanup("DELETE FROM users WHERE id IN ($in)", $ids);
+    }
+    // уведомления, которые тесты создают demo-ученикам
+    cleanup('DELETE FROM notifications WHERE message LIKE "%Цикл Тест%" OR message LIKE "%@test.%"');
+    // остатки от прошлых прогонов у demo-аккаунтов (seed id 1..53);
+    // уведомления и попытки реальных пользователей (id > 53) не трогаем
+    cleanup('DELETE FROM notifications WHERE user_id <= 53 AND id > 10');
+    cleanup('DELETE FROM attempt_answers WHERE attempt_id IN (SELECT id FROM test_attempts WHERE student_id <= 53 AND id > 3)');
+    cleanup('DELETE FROM test_attempts WHERE student_id <= 53 AND id > 3');
+    // локальные неудачные попытки входа не должны блокировать прогон и вход с этой машины
+    cleanup('DELETE FROM login_attempts WHERE success = 0 AND ip_address IN ("127.0.0.1", "::1", "0.0.0.0")');
+    // 2. Временный тест-просрочка (фиксированные id 9999/9991)
+    cleanup('DELETE FROM attempt_answers WHERE attempt_id IN (SELECT id FROM test_attempts WHERE test_id = 9999)');
+    cleanup('DELETE FROM test_attempts WHERE test_id = 9999');
+    cleanup('DELETE FROM test_assignments WHERE test_id = 9999');
+    cleanup('DELETE FROM answer_options WHERE question_id IN (SELECT id FROM questions WHERE test_id = 9999)');
+    cleanup('DELETE FROM questions WHERE test_id = 9999');
+    cleanup('DELETE FROM tests WHERE id = 9999');
+    // 3. Seed-фикстуры demo-аккаунтов (id 1..8) — их состояние проверяют тесты
     cleanup('UPDATE lesson_progress SET status = "in_progress", completed_at = NULL WHERE student_id = 4 AND lesson_id = 3');
-    cleanup('DELETE FROM grades WHERE student_id > 53 OR (student_id = 4 AND topic_id = 1)');
+    cleanup('DELETE FROM lesson_progress WHERE student_id = 4 AND lesson_id = 2');
+    cleanup('DELETE FROM grades WHERE student_id = 4 AND topic_id = 1');
     cleanup('UPDATE grades SET value = 5 WHERE student_id = 4 AND test_id = 1');
     cleanup('UPDATE grades SET value = 4 WHERE student_id = 4 AND test_id = 2');
-    cleanup('DELETE FROM users WHERE id > 53');
-    // версии тестов, созданные тестами (seed: id 1..8)
-    cleanup('DELETE FROM answer_options WHERE question_id IN (SELECT id FROM questions WHERE test_id > 8)');
-    cleanup('DELETE FROM questions WHERE test_id > 8');
-    cleanup('DELETE FROM test_assignments WHERE test_id > 8 OR id > 2');
-    cleanup('DELETE FROM tests WHERE id > 8');
     cleanup('UPDATE tests SET is_current = 0, is_published = 0 WHERE id = 2');
     cleanup('UPDATE tests SET is_current = 1, is_published = 1 WHERE id = 3');
     cleanup('UPDATE tests SET is_current = 1 WHERE id = 8');
@@ -115,17 +147,7 @@ function fixtures_reset(): void
     // назначения контрольного теста — seed-окна
     cleanup('UPDATE test_assignments SET scheduled_at = DATE_ADD(CURDATE(), INTERVAL 3 DAY) + INTERVAL 600 MINUTE, deadline_at = DATE_ADD(CURDATE(), INTERVAL 10 DAY) + INTERVAL 1439 MINUTE WHERE id = 1');
     cleanup('UPDATE test_assignments SET scheduled_at = DATE_ADD(CURDATE(), INTERVAL 4 DAY) + INTERVAL 600 MINUTE, deadline_at = DATE_ADD(CURDATE(), INTERVAL 10 DAY) + INTERVAL 1439 MINUTE WHERE id = 2');
-    // уведомления seed: id 1..10
-    cleanup('DELETE FROM notifications WHERE id > 10');
-    // настройки seed
-    cleanup('INSERT INTO settings (setting_key, setting_value, updated_at) VALUES
-             ("academic_year", "2026/2027", NOW()),
-             ("registration_open", "1", NOW()), ("notifications_enabled", "1", NOW())
-             ON DUPLICATE KEY UPDATE setting_value = VALUES(setting_value)');
-    // коды классов seed
-    cleanup('UPDATE classes SET invite_code = "K7M2Q9XR" WHERE id = 1');
-    cleanup('UPDATE classes SET invite_code = "R4T8W2ZN" WHERE id = 2');
-    // лимиты входа/регистрации — очистить тестовый мусор
+    // 4. Лимиты входа/регистрации — только тестовый мусор
     cleanup('DELETE FROM login_attempts WHERE email LIKE "%test.opora.local%" OR email LIKE "%ratelimit%"');
     cleanup('DELETE FROM registration_attempts WHERE ip_address LIKE "198.51.100.%" OR ip_address LIKE "203.0.113.%" OR invite_code = "WRONG000"');
     // блокировки seed
@@ -368,7 +390,9 @@ t('оценка одна на семейство версий: test_id → ко�
 t('журнал класса: колонки по семействам, средние совпадают с учеником', function () {
     $topicId = (int) db_val('SELECT id FROM topics ORDER BY id LIMIT 1');
     $book = gradebook_for_class(1, $topicId); // 10 А
-    assert_same(26, count($book['rows']), '26 учеников в 10 А');
+    // состав класса может пополниться реальными учениками — сверяемся с БД, а не с числом seed
+    $expected = (int) db_val('SELECT COUNT(*) FROM users WHERE class_id = 1 AND role_id = 1 AND deleted_at IS NULL');
+    assert_same($expected, count($book['rows']), 'все ученики 10 А попали в журнал');
     $smirnov = null;
     foreach ($book['rows'] as $row) {
         if ($row['student']['id'] === 4) {
@@ -1063,8 +1087,8 @@ t('тестовые пользователи и попытки удалены, s
     cleanup('DELETE FROM lesson_progress WHERE student_id = ? AND lesson_id = 2', [$v]);
     cleanup('DELETE FROM lesson_progress WHERE student_id = 4 AND lesson_id = 3 AND started_at > DATE_SUB(NOW(), INTERVAL 1 HOUR)');
     cleanup('UPDATE lesson_progress SET status = "in_progress", completed_at = NULL WHERE student_id = 4 AND lesson_id = 3');
-    // уведомления, порождённые тестами (seed-уведомления имеют id 1..10)
-    cleanup('DELETE FROM notifications WHERE id > 10');
+    // остатки тестовых уведомлений demo-аккаунтов (реальных пользователей не трогаем)
+    cleanup('DELETE FROM notifications WHERE user_id <= 53 AND id > 10');
     // контрольные таблицы лимитов — пустые после очисток выше
     cleanup('DELETE FROM login_attempts WHERE email LIKE "%test.opora.local%"');
     cleanup('DELETE FROM registration_attempts WHERE ip_address LIKE "198.51.100.%" OR ip_address LIKE "203.0.113.%"');
@@ -1080,6 +1104,17 @@ t('тестовые пользователи и попытки удалены, s
     assert_same(1, (int) db_val('SELECT is_blocked FROM users WHERE id = 5'));
     // код класса 10 А — оригинальный
     assert_same('K7M2Q9XR', db_val('SELECT invite_code FROM classes WHERE id = 1'));
+});
+
+t('сброс фикстур не трогает реальные аккаунты (регрессия: пользователи исчезали)', function () {
+    $email = 'real.user.' . bin2hex(random_bytes(3)) . '@example.com';
+    cleanup('INSERT INTO users (role_id, class_id, last_name, first_name, email, password_hash, created_at)
+             VALUES (1, 1, "Реальный", "Пользователь", ?, "x", NOW())', [$email]);
+    $id = (int) db_val('SELECT id FROM users WHERE email = ?', [$email]);
+    assert_true($id > 53, 'аккаунт создан после seed — как при регистрации через сайт');
+    fixtures_reset();
+    assert_same(1, (int) db_val('SELECT COUNT(*) FROM users WHERE id = ?', [$id]), 'реальный аккаунт пережил сброс фикстур');
+    cleanup('DELETE FROM users WHERE id = ?', [$id]);
 });
 
 // ============================================================================
