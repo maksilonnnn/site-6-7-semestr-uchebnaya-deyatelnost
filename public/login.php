@@ -21,7 +21,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 }
 
 $content = <<<'HTML'
-<div class="auth-shell auth-single">
+<div class="auth-shell">
     <div class="auth-side">
         <div class="auth-card">
             <h2 class="auth-title-center">Вход в аккаунт сервиса</h2>

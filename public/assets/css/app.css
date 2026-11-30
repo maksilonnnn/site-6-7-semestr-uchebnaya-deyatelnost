@@ -257,21 +257,7 @@ button.grade-cell { border: 0; cursor: pointer; font: inherit; font-weight: 700;
 /* ------- страницы ошибок и входа ------- */
 .error-page { text-align: center; padding: 80px 20px; }
 .error-code { font-size: 72px; font-family: var(--font-head); font-weight: 700; color: var(--ink-800); }
-.auth-shell { min-height: 100vh; display: grid; grid-template-columns: minmax(320px, 5fr) 7fr; }
-.auth-brand {
-    background: var(--ink-900); color: #fff;
-    padding: 48px; display: flex; flex-direction: column; gap: 18px; justify-content: center;
-}
-.auth-brand h1 { font-size: var(--fs-h2); }
-.auth-points { list-style: none; margin: 18px 0 0; padding: 0; display: flex; flex-direction: column; gap: 12px; }
-.auth-points li { display: flex; gap: 10px; align-items: flex-start; color: rgba(255,255,255,.85); font-size: var(--fs-small); }
-.auth-points li::before { content: "✓"; color: var(--accent); font-weight: 700; }
-.auth-side { display: grid; place-items: center; padding: 32px; }
-.auth-card { width: 440px; max-width: 100%; background: var(--bg-card); border: 1px solid var(--line); border-radius: var(--radius-card); padding: 32px; }
-.auth-card h2 { font-size: 22px; }
-.auth-sub { color: var(--text-muted); font-size: var(--fs-small); margin-bottom: 18px; }
-.auth-link { display: block; margin-top: 16px; font-size: var(--fs-small); color: var(--text-muted); text-align: center; }
-.auth-link a { color: var(--ink-800); font-weight: 600; }
+/* экраны входа и регистрации оформлены в auth.css (одна карточка по центру) */
 
 /* ------- адаптивность (раздел 7.9) ------- */
 @media (max-width: 1279px) {

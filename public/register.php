@@ -8,9 +8,9 @@ if ($user) {
 }
 
 if (!setting_bool('registration_open')) {
-    $content = '<div class="auth-shell"><div class="auth-side" style="grid-column:1/-1">'
-        . '<div class="auth-card"><h2>Регистрация закрыта</h2>'
-        . '<p class="auth-sub">Обратитесь к администратору системы.</p></div></div></div>';
+    $content = '<div class="auth-shell"><div class="auth-side">'
+        . '<div class="auth-card"><h2 class="auth-title-center">Регистрация закрыта</h2>'
+        . '<p class="auth-sub auth-title-center">Обратитесь к администратору системы.</p></div></div></div>';
     $pageTitle = 'Регистрация';
     include __DIR__ . '/../src/views/layout/auth.php';
     exit;
@@ -45,19 +45,10 @@ $err = fn(string $key) => isset($errors[$key])
     : '';
 
 $content = '<div class="auth-shell">
-    <div class="auth-brand">
-        <div class="tagline">учиться получается</div>
-        <h1>Учиться получается</h1>
-        <p class="sub">Информатика для 10 класса: теория, тесты и обратная связь в одном месте.</p>
-        <ul class="auth-points">
-            <li>Теория и тесты в одном месте</li>
-            <li>Оценки и прогресс всегда под рукой</li>
-        </ul>
-    </div>
     <div class="auth-side">
         <div class="auth-card">
-            <h2>Создать аккаунт</h2>
-            <p class="auth-sub">Заполните данные, чтобы начать обучение</p>';
+            <h2 class="auth-title-center">Создать аккаунт</h2>
+            <p class="auth-sub auth-title-center">Заполните данные, чтобы начать обучение</p>';
 if ($topError) {
     $content .= '<div class="auth-error">' . e($topError) . '</div>';
 }
