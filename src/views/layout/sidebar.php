@@ -13,7 +13,6 @@ if ($role === 'teacher'): ?>
         <a href="<?= e(url('teacher/lessons.php')) ?>" class="nav-item <?= $active === 't-lessons' ? 'is-active' : '' ?>">Мои уроки</a>
         <a href="<?= e(url('teacher/tests.php')) ?>" class="nav-item <?= $active === 't-tests' ? 'is-active' : '' ?>">Мои тесты</a>
         <a href="<?= e(url('teacher/class.php')) ?>" class="nav-item <?= $active === 't-class' ? 'is-active' : '' ?>">Мой класс</a>
-        <a href="<?= e(url('teacher/meetings.php')) ?>" class="nav-item <?= $active === 't-meetings' ? 'is-active' : '' ?>">Встречи</a>
     </nav>
 <?php elseif ($role === 'admin'): ?>
     <nav class="nav">
@@ -23,7 +22,6 @@ if ($role === 'teacher'): ?>
         <a href="<?= e(url('admin/materials.php')) ?>" class="nav-item <?= $active === 'a-materials' ? 'is-active' : '' ?>">Все материалы</a>
         <a href="<?= e(url('admin/grades.php')) ?>" class="nav-item <?= $active === 'a-grades' ? 'is-active' : '' ?>">Классы и оценки</a>
         <a href="<?= e(url('admin/classes.php')) ?>" class="nav-item <?= $active === 'a-classes' ? 'is-active' : '' ?>">Классы</a>
-        <a href="<?= e(url('admin/meetings.php')) ?>" class="nav-item <?= $active === 'a-meetings' ? 'is-active' : '' ?>">Встречи</a>
         <a href="<?= e(url('admin/settings.php')) ?>" class="nav-item <?= $active === 'a-settings' ? 'is-active' : '' ?>">Настройки</a>
     </nav>
 <?php elseif ($role === 'student'): ?>
@@ -34,7 +32,6 @@ if ($role === 'teacher'): ?>
         <a href="<?= e(url('tests.php')) ?>" class="nav-item <?= $active === 'tests' ? 'is-active' : '' ?>">Тесты</a>
         <a href="<?= e(url('grades.php')) ?>" class="nav-item <?= $active === 'grades' ? 'is-active' : '' ?>">Мои оценки</a>
         <a href="<?= e(url('class.php')) ?>" class="nav-item <?= $active === 'class' ? 'is-active' : '' ?>">Мой класс</a>
-        <a href="<?= e(url('meetings.php')) ?>" class="nav-item <?= $active === 'meetings' ? 'is-active' : '' ?>">Встречи</a>
     </nav>
 <?php endif; ?>
 

@@ -24,21 +24,6 @@ function notification_templates(): array
             'text'  => 'Оценка за {what} удалена.',
             'link'  => '/grades.php',
         ],
-        'meeting_created' => [
-            'title' => 'Назначена встреча',
-            'text'  => '«{title}» — {date} в {time}. {teacher}.',
-            'link'  => '/meetings.php',
-        ],
-        'meeting_changed' => [
-            'title' => 'Встреча перенесена',
-            'text'  => '«{title}» перенесена на {date} в {time}.',
-            'link'  => '/meetings.php',
-        ],
-        'meeting_cancelled' => [
-            'title' => 'Встреча отменена',
-            'text'  => 'Встреча «{title}» отменена.',
-            'link'  => '/meetings.php',
-        ],
         'lesson_published' => [
             'title' => 'Новый урок',
             'text'  => 'Опубликован урок «{title}».',
@@ -120,7 +105,7 @@ function notify_user(int $userId, string $type, array $params = []): void
     );
 }
 
-/** Уведомить всех учеников класса (встречи, публикации). */
+/** Уведомить всех учеников класса (публикации уроков). */
 function notify_class_students(int $classId, string $type, array $params = []): void
 {
     if (!notifications_enabled()) {

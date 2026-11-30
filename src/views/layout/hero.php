@@ -17,7 +17,6 @@
     <div class="card"><h3>Теория по главе 2</h3><p style="color:var(--text-muted);font-size:14px">6 уроков по учебнику Босовой: от архитектуры компьютера до файловых систем.</p></div>
     <div class="card"><h3>Тесты самоконтроля</h3><p style="color:var(--text-muted);font-size:14px">5–7 вопросов к каждому уроку с разбором ответов и повторным прохождением.</p></div>
     <div class="card"><h3>Журнал и прогресс</h3><p style="color:var(--text-muted);font-size:14px">Оценки выставляет преподаватель; прогресс уроков всегда под рукой.</p></div>
-    <div class="card"><h3>Встречи онлайн</h3><p style="color:var(--text-muted);font-size:14px">Преподаватель назначает встречи со ссылкой на МТС Линк — без лишних переписок.</p></div>
 </div>
 
 <div class="card">

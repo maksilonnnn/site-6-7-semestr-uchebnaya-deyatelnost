@@ -118,7 +118,6 @@ function fixtures_reset(): void
     // уведомления seed: id 1..10
     cleanup('DELETE FROM notifications WHERE id > 10');
     // встречи seed: id 1..2
-    cleanup('DELETE FROM meetings WHERE id > 2');
     // настройки seed
     cleanup('INSERT INTO settings (setting_key, setting_value, updated_at) VALUES
              ("academic_year", "2026/2027", NOW()), ("site_name", "Опора", NOW()),
@@ -409,47 +408,6 @@ t('права: преподаватель не может ставить оце�
     assert_not_same(true, $ok);
     assert_contains($err, 'не из вашего класса');
 });
-
-// ============================================================================
-section('6. Интеграция: встречи (FR-MEET-*, правило 25–26)');
-
-t('встреча: ссылка только https и дата не в прошлом', function () {
-    $teacher = db_row('SELECT u.*, r.code AS role_code FROM users u JOIN roles r ON r.id = u.role_id WHERE u.id = 2');
-    [$ok, $err] = meeting_create($teacher, 1, [
-        'title' => 'Тестовая встреча', 'starts_at' => date('Y-m-d H:i:s', time() + 3600),
-        'duration_minutes' => 45, 'link' => 'http://not-secure.example',
-    ]);
-    assert_not_same(true, $ok, 'http-ссылка должна быть отклонена');
-    assert_contains($err, 'https');
-
-    [$ok, $err] = meeting_create($teacher, 1, [
-        'title' => 'Тестовая встреча', 'starts_at' => date('Y-m-d H:i:s', time() - 3600),
-        'duration_minutes' => 45, 'link' => 'https://mts-link.ru/test',
-    ]);
-    assert_not_same(true, $ok, 'дата в прошлом должна быть отклонена');
-    assert_contains($err, 'прошлом');
-});
-
-t('встреча: создание уведомляет класс, отмена сохраняет историю', function () {
-    $before = (int) db_val('SELECT COUNT(*) FROM notifications WHERE type = "meeting_created"');
-    $teacher = db_row('SELECT u.*, r.code AS role_code FROM users u JOIN roles r ON r.id = u.role_id WHERE u.id = 2');
-    [$ok, $id] = meeting_create($teacher, 1, [
-        'title' => 'Практикум-тест', 'starts_at' => date('Y-m-d H:i:s', time() + 7200),
-        'duration_minutes' => 45, 'link' => 'https://mts-link.ru/test-meeting', 'description' => '',
-    ]);
-    assert_same(true, $ok);
-    $after = (int) db_val('SELECT COUNT(*) FROM notifications WHERE type = "meeting_created"');
-    assert_true($after >= $before + 25, 'уведомление всем активным ученикам 10 А (заблокированный исключён)');
-
-    [$ok] = meeting_cancel($teacher, (int) $id);
-    assert_same(true, $ok);
-    $m = db_row('SELECT * FROM meetings WHERE id = ?', [$id]);
-    assert_same('cancelled', $m['status'], 'отменённая встреча остаётся в истории (FR-MEET-6)');
-
-    cleanup('DELETE FROM notifications WHERE type IN ("meeting_created","meeting_cancelled") AND entity_type = "meeting" AND entity_id = ?', [$id]);
-    cleanup('DELETE FROM meetings WHERE id = ?', [$id]);
-});
-
 // ============================================================================
 section('7. Интеграция: тесты и попытки (15.2, FR-TEST-*)');
 

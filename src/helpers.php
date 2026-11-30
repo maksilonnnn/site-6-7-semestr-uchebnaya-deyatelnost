@@ -209,12 +209,6 @@ function generate_invite_code(): string
     return $code;
 }
 
-/** Ссылка встречи: https:// и до 2048 символов (раздел 10.5). */
-function valid_meeting_link(string $value): bool
-{
-    return strlen($value) <= 2048 && str_starts_with($value, 'https://');
-}
-
 /** Учебный год формата 2026/2027. */
 function valid_academic_year(string $value): bool
 {

@@ -12,7 +12,7 @@ SET FOREIGN_KEY_CHECKS = 0;
 
 DROP TABLE IF EXISTS
     audit_log, registration_attempts, login_attempts, settings,
-    notifications, meetings, grades, lesson_progress, attempt_answers,
+    notifications, grades, lesson_progress, attempt_answers,
     test_attempts, test_assignments, answer_options, questions, tests,
     lessons, topics, classes, users, roles;
 
@@ -323,29 +323,6 @@ CREATE TABLE grades (
         (scope = 'test'  AND test_id IS NOT NULL AND topic_id IS NULL)
         OR (scope = 'topic' AND topic_id IS NOT NULL AND test_id IS NULL)
     )
-) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_unicode_ci;
-
--- ----------------------------------------------------------------------------
--- 13. Встречи
--- ----------------------------------------------------------------------------
-CREATE TABLE meetings (
-    id               INT UNSIGNED NOT NULL AUTO_INCREMENT,
-    class_id         INT UNSIGNED NOT NULL,
-    teacher_id       INT UNSIGNED NOT NULL,
-    title            VARCHAR(150) NOT NULL,
-    description      VARCHAR(500) NULL,
-    starts_at        DATETIME     NOT NULL,
-    duration_minutes SMALLINT UNSIGNED NOT NULL,
-    link             VARCHAR(2048) NOT NULL,
-    status           ENUM('scheduled', 'cancelled') NOT NULL DEFAULT 'scheduled',
-    created_at       DATETIME     NOT NULL,
-    updated_at       DATETIME     NULL,
-    PRIMARY KEY (id),
-    KEY idx_meetings_class_starts (class_id, starts_at),
-    CONSTRAINT fk_meetings_class   FOREIGN KEY (class_id)   REFERENCES classes (id),
-    CONSTRAINT fk_meetings_teacher FOREIGN KEY (teacher_id) REFERENCES users (id),
-    CONSTRAINT chk_meetings_duration CHECK (duration_minutes BETWEEN 15 AND 180),
-    CONSTRAINT chk_meetings_status CHECK (status IN ('scheduled', 'cancelled'))
 ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_unicode_ci;
 
 -- ----------------------------------------------------------------------------

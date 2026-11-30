@@ -425,13 +425,6 @@ $sql[] = 'INSERT INTO test_assignments (id, test_id, class_id, scheduled_at, dea
 (2, 8, 2, DATE_ADD(CURDATE(), INTERVAL 4 DAY) + INTERVAL 600 MINUTE, DATE_ADD(CURDATE(), INTERVAL 10 DAY) + INTERVAL 1439 MINUTE, 3, NOW());';
 $sql[] = '';
 
-// ---------------------------------------------------------------- встречи
-$sql[] = '-- Встречи: через 2 дня (10 А) и через 7 дней (10 Б) — относительные даты (раздел 16)';
-$sql[] = 'INSERT INTO meetings (id, class_id, teacher_id, title, description, starts_at, duration_minutes, link, status, created_at) VALUES
-(1, 1, 2, "Практикум по операционным системам", "Разбор типовых задач: процессы, память, файловые системы. Приготовьте вопросы.", DATE_ADD(CURDATE(), INTERVAL 2 DAY) + INTERVAL 870 MINUTE, 45, "https://mts-link.ru/opora-os-practicum", "scheduled", DATE_SUB(NOW(), INTERVAL 1 DAY)),
-(2, 2, 3, "Итоговое занятие по теме", "Повторение главы 2 перед контрольным тестом.", DATE_ADD(CURDATE(), INTERVAL 7 DAY) + INTERVAL 900 MINUTE, 60, "https://mts-link.ru/opora-final-session", "scheduled", DATE_SUB(NOW(), INTERVAL 2 DAY));';
-$sql[] = '';
-
 // ---------------------------------------------------------------- уведомления
 $sql[] = '-- Уведомления (Приложение B): ученику, преподавателю, администратору';
 $notifRows = [
@@ -440,7 +433,6 @@ $notifRows = [
     [4, 'lesson_published', 'Новый урок', 'Опубликован урок «Операционные системы».', 'lesson.php?id=3', 'DATE_SUB(NOW(), INTERVAL 4 DAY)'],
     [4, 'grade_added', 'Новая оценка', 'Вы получили оценку **5** за тест «Тест по уроку 1: Архитектура компьютера».', 'grades.php', 'DATE_SUB(NOW(), INTERVAL 5 DAY)'],
     [4, 'grade_added', 'Новая оценка', 'Вы получили оценку **4** за тест «Тест по уроку 2: Системное ПО и драйверы».', 'grades.php', 'DATE_SUB(NOW(), INTERVAL 3 DAY)'],
-    [4, 'meeting_created', 'Назначена встреча', '«Практикум по операционным системам» — через 2 дня в 14:30. Соколова Елена Викторовна.', 'meetings.php', 'DATE_SUB(NOW(), INTERVAL 1 DAY)'],
     // преподавателю (id 2)
     [2, 'student_joined', 'Новый ученик', 'Смирнов Алексей зарегистрировался в классе 10 А.', 'teacher/class.php', 'DATE_SUB(NOW(), INTERVAL 8 DAY)'],
     [2, 'test_completed', 'Тест завершён', 'Ученик Волкова Анна впервые завершил тест «Тест по уроку 1: Архитектура компьютера»: 5 из 7.', 'teacher/results.php?test_id=1', 'DATE_SUB(NOW(), INTERVAL 5 DAY)'],

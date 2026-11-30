@@ -20,7 +20,6 @@ require_once __DIR__ . '/auth.php';
 require_once __DIR__ . '/markdown.php';
 require_once __DIR__ . '/notifications.php';
 require_once __DIR__ . '/grades.php';
-require_once __DIR__ . '/meetings.php';
 require_once __DIR__ . '/content.php';
 
 date_default_timezone_set(config()['timezone'] ?? 'Europe/Moscow');

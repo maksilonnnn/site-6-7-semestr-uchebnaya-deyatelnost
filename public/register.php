@@ -53,7 +53,7 @@ $content = '<div class="auth-shell">
         <ul class="auth-points">
             <li>Теория и тесты в одном месте</li>
             <li>Оценки и прогресс всегда под рукой</li>
-            <li>Встречи с преподавателем без лишних ссылок</li>
+            
         </ul>
     </div>
     <div class="auth-side">
