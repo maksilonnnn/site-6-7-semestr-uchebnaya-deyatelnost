@@ -14,7 +14,6 @@
             <span class="crumb-current"><?= e(setting('site_name')) ?></span>
         </div>
         <div class="topbar-right">
-            <a class="btn btn-ghost btn-sm" href="<?= e(url('rules.php')) ?>">Правила</a>
             <a class="btn btn-primary" href="<?= e(url('login.php')) ?>">Войти</a>
             <a class="btn btn-dark" href="<?= e(url('register.php')) ?>">Зарегистрироваться</a>
         </div>

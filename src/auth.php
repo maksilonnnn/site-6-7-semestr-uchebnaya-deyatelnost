@@ -209,9 +209,6 @@ function register_student(array $in): array
     if (!valid_invite_code($code)) {
         $errors['invite_code'] = 'Код класса: 8 символов, заглавная латиница и цифры';
     }
-    if (empty($in['accept_rules'])) {
-        $errors['accept_rules'] = 'Нужно принять правила использования';
-    }
     if ($errors) {
         return [false, $errors];
     }

@@ -49,7 +49,6 @@ if ($role === 'teacher'): ?>
 
 <nav class="nav sidebar-bottom">
     <a href="<?= e(url('help.php')) ?>" class="nav-item <?= $active === 'help' ? 'is-active' : '' ?>">Помощь</a>
-    <a href="<?= e(url('rules.php')) ?>" class="nav-item <?= $active === 'rules' ? 'is-active' : '' ?>">Правила</a>
     <?php if ($user): ?>
         <form method="post" action="<?= e(url('logout.php')) ?>">
             <input type="hidden" name="csrf_token" value="<?= e(csrf_token()) ?>">

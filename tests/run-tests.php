@@ -294,14 +294,14 @@ t('лимит кода класса: 10 неудач за час блокиру�
         [$ok, $errors] = register_student([
             'last_name' => 'Тестов', 'first_name' => 'Код',
             'email' => uniq_email('code'), 'password' => 'Student123!',
-            'password_confirm' => 'Student123!', 'invite_code' => 'ABCDEFGH', 'accept_rules' => '1',
+            'password_confirm' => 'Student123!', 'invite_code' => 'ABCDEFGH',
         ]);
         assert_not_same(true, $ok);
     }
     [$ok, $errors] = register_student([
         'last_name' => 'Тестов', 'first_name' => 'Код', 'email' => uniq_email('code'),
         'password' => 'Student123!', 'password_confirm' => 'Student123!',
-        'invite_code' => 'K7M2Q9XR', 'accept_rules' => '1',
+        'invite_code' => 'K7M2Q9XR',
     ]);
     assert_not_same(true, $ok, 'даже с верным кодом регистрация заблокирована');
     assert_contains($errors['invite_code'], 'Слишком много неудачных попыток');
@@ -316,7 +316,6 @@ t('регистрация: успешная создаёт ученика с к�
         'last_name' => 'Тестова', 'first_name' => 'Регистрация', 'middle_name' => '',
         'email' => $email, 'password' => 'Student123!', 'password_confirm' => 'Student123!',
         'invite_code' => 'k7m2q9xr', // ввод в любом регистре
-        'accept_rules' => '1',
     ]);
     assert_same(true, $ok, 'регистрация должна пройти');
     $u = db_row('SELECT u.*, r.code AS role_code, c.id AS cid FROM users u JOIN roles r ON r.id = u.role_id JOIN classes c ON c.id = u.class_id WHERE u.id = ?', [$userId]);
@@ -332,14 +331,14 @@ t('регистрация: занятый email и неверный код — �
     [$ok, $errors] = register_student([
         'last_name' => 'Дубль', 'first_name' => 'Емейл', 'email' => 'student@opora.local',
         'password' => 'Student123!', 'password_confirm' => 'Student123!',
-        'invite_code' => 'K7M2Q9XR', 'accept_rules' => '1',
+        'invite_code' => 'K7M2Q9XR',
     ]);
     assert_not_same(true, $ok);
     assert_contains($errors['email'], 'уже зарегистрирован');
     [$ok, $errors] = register_student([
         'last_name' => 'Код', 'first_name' => 'Неверный', 'email' => uniq_email('bad'),
         'password' => 'Student123!', 'password_confirm' => 'Student123!',
-        'invite_code' => 'ZZZZ9999', 'accept_rules' => '1',
+        'invite_code' => 'ZZZZ9999',
     ]);
     assert_not_same(true, $ok);
     assert_contains($errors['invite_code'], 'не найден');
@@ -761,7 +760,7 @@ t('полный цикл теста через API: старт → ответы 
     [$ok, $newId] = register_student([
         'last_name' => 'Цикл', 'first_name' => 'Тест', 'email' => $email,
         'password' => 'Student123!', 'password_confirm' => 'Student123!',
-        'invite_code' => 'K7M2Q9XR', 'accept_rules' => '1',
+        'invite_code' => 'K7M2Q9XR',
     ]);
     assert_same(true, $ok);
     unset($_SERVER['REMOTE_ADDR']);

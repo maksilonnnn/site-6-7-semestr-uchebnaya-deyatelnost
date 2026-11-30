@@ -80,10 +80,6 @@ $content .= '<form method="post" data-loading>' . csrf_field() . '
         <div class="hint">8–72 байта, минимум буква, цифра и спецсимвол</div>' . $err('password') . '</div>
     <div class="field"><label for="password_confirm">Повторите пароль</label>
         <input type="password" id="password_confirm" name="password_confirm" placeholder="Ещё раз" required>' . $err('password_confirm') . '</div>
-    <div class="field" style="display:flex;gap:10px;align-items:flex-start">
-        <input type="checkbox" id="accept_rules" name="accept_rules" value="1" style="width:auto;height:auto;margin-top:4px">
-        <label for="accept_rules" style="font-weight:400;margin:0">Я принимаю <a href="rules.php">правила использования</a></label>
-    </div>' . $err('accept_rules') . '
     <button type="submit" class="btn btn-primary" style="width:100%">Зарегистрироваться</button>
 </form>
 <div class="auth-link">Уже есть аккаунт? <a href="login.php">Войти</a></div>
