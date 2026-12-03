@@ -871,6 +871,27 @@ t('журнал преподавателя: класс, оценки, средн
     assert_same(403, $st, 'класс 10 Б не закреплён за преподавателем 1');
 });
 
+t('преподаватель открывает чужой урок и тест для просмотра (FR-TEST-13)', function () {
+    $lesson = db_row('SELECT id, title FROM lessons WHERE created_by <> 2 AND deleted_at IS NULL ORDER BY id LIMIT 1');
+    $test = db_row('SELECT id, title FROM tests WHERE created_by <> 2 AND deleted_at IS NULL ORDER BY id LIMIT 1');
+    assert_true($lesson !== null && $test !== null, 'в seed есть материалы другого преподавателя');
+
+    $c = new TestHttpClient();
+    [, $lp] = $c->request('GET', $GLOBALS['__BASE'] . '/login.php');
+    $c->request('POST', $GLOBALS['__BASE'] . '/login.php', ['body' => ['email' => 'teacher@opora.local', 'password' => 'Teacher123!', 'csrf_token' => $c->csrfFrom($lp)]]);
+
+    [$st, $page] = $c->request('GET', $GLOBALS['__BASE'] . '/lesson.php?id=' . (int) $lesson['id']);
+    assert_same(200, $st, 'чужой урок открывается без 403');
+    assert_contains($page, $lesson['title']);
+    assert_contains($page, 'Просмотр');
+
+    [$st, $page] = $c->request('GET', $GLOBALS['__BASE'] . '/test.php?id=' . (int) $test['id']);
+    assert_same(200, $st, 'чужой тест открывается без 403');
+    assert_contains($page, $test['title']);
+    assert_contains($page, 'Предпросмотр');
+    assert_not_contains($page, 'test-form', 'в просмотре нет формы прохождения');
+});
+
 t('оценка через API создаёт уведомление ученику (FR-GRADE-8)', function () {
     $c = new TestHttpClient();
     [, $lp] = $c->request('GET', $GLOBALS['__BASE'] . '/login.php');
