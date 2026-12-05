@@ -1,9 +1,16 @@
 <?php
-/** Обзор преподавателя (FR-HOME-3): выбор класса, статистика, последние изменения. */
+/** Обзор преподавателя (FR-HOME-3): выбор класса, статистика, последние изменения.
+ * Админ видит обзор любого класса (R3): классы — все, последние оценки — все. */
 require_once __DIR__ . '/../../src/bootstrap.php';
-$user = require_role(ROLE_TEACHER);
+$user = require_role(ROLE_TEACHER, ROLE_ADMIN);
 
-$classes = teacher_classes((int) $user['id']);
+$isAdmin = $user['role_code'] === ROLE_ADMIN;
+
+if ($isAdmin) {
+    $classes = db_all('SELECT * FROM classes ORDER BY name');
+} else {
+    $classes = teacher_classes((int) $user['id']);
+}
 if (!$classes) {
     http_403('За вами не закреплён ни один класс. Обратитесь к администратору.');
 }
@@ -50,12 +57,19 @@ if ($lastTest) {
     }
 }
 
-$recent = db_all(
-    'SELECT g.value, g.graded_at, CONCAT(u.last_name, " ", u.first_name) AS student, t.title AS test_title
-     FROM grades g JOIN users u ON u.id = g.student_id LEFT JOIN tests t ON t.id = g.test_id
-     WHERE g.teacher_id = ? ORDER BY g.graded_at DESC LIMIT 5',
-    [(int) $user['id']]
-);
+// Последние оценки: админ видит все, преподаватель — свои
+$recent = $isAdmin
+    ? db_all(
+        'SELECT g.value, g.graded_at, CONCAT(u.last_name, " ", u.first_name) AS student, t.title AS test_title
+         FROM grades g JOIN users u ON u.id = g.student_id LEFT JOIN tests t ON t.id = g.test_id
+         ORDER BY g.graded_at DESC LIMIT 5'
+    )
+    : db_all(
+        'SELECT g.value, g.graded_at, CONCAT(u.last_name, " ", u.first_name) AS student, t.title AS test_title
+         FROM grades g JOIN users u ON u.id = g.student_id LEFT JOIN tests t ON t.id = g.test_id
+         WHERE g.teacher_id = ? ORDER BY g.graded_at DESC LIMIT 5',
+        [(int) $user['id']]
+    );
 
 page('teacher/index.php', [
     'user' => $user, 'classes' => $classes, 'selected' => $selected,

@@ -1,5 +1,5 @@
 <h1>Результаты тестов</h1>
-<p style="color:var(--text-muted)">Попытки учеников ваших классов. Баллы теста — автоматически; оценка выставляется вручную в журнале.</p>
+<p style="color:var(--text-muted)">Попытки учеников <?= !empty($isAdmin) ? 'всех классов' : 'ваших классов' ?>. Баллы теста — автоматически; оценка выставляется вручную в журнале.</p>
 
 <?php if (!$tests): ?>
 <div class="card" style="color:var(--text-muted)">Тестов пока нет.</div>
@@ -16,7 +16,7 @@
     <?php else: ?>
     <div class="table-wrap">
         <table>
-            <thead><tr><th>Ученик</th><th>Версия теста</th><th>Баллы</th><th>Процент</th><th>Статус</th><th>Начата</th><th>Завершена</th></tr></thead>
+            <thead><tr><th>Ученик</th><th>Версия теста</th><th>Баллы</th><th>Процент</th><th>Статус</th><th>Начата</th><th>Завершена</th><th></th></tr></thead>
             <tbody>
             <?php foreach ($results as $r):
                 $percent = $r['max_score'] ? round($r['score'] / $r['max_score'] * 100) : 0;
@@ -33,6 +33,11 @@
                     </td>
                     <td><?= e(fmt_datetime($r['started_at'])) ?></td>
                     <td><?= e(fmt_datetime($r['finished_at'])) ?></td>
+                    <td style="white-space:nowrap">
+                        <?php if ($r['status'] !== 'in_progress'): ?>
+                            <a class="btn btn-ghost btn-sm" href="<?= e(url('result.php?attempt_id=' . (int) $r['id'])) ?>">Открыть</a>
+                        <?php endif; ?>
+                    </td>
                 </tr>
             <?php endforeach; ?>
             </tbody>
