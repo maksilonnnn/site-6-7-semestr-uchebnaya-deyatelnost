@@ -1,7 +1,8 @@
 <?php
-/** Мои тесты: семейства тестов курса со статусами блокировки и версиями (FR-TEST-13, 16). */
+/** Мои тесты: семейства тестов курса со статусами и версиями (FR-TEST-13, 16).
+ * Админ открывает список наравне с преподавателем и управляет всеми тестами (R3). */
 require_once __DIR__ . '/../../src/bootstrap.php';
-$user = require_role(ROLE_TEACHER);
+$user = require_role(ROLE_TEACHER, ROLE_ADMIN);
 
 $families = db_all(
     "SELECT COALESCE(family_id, id) AS root_id, MAX(version) AS versions, MIN(id) AS min_id
@@ -38,9 +39,10 @@ foreach ($families as $f) {
         'versions' => (int) $f['versions'],
         'questions' => (int) db_val('SELECT COUNT(*) FROM questions WHERE test_id = ?', [(int) $latest['id']]),
         'attempts' => $attemptCount,
-        'mine' => (int) $root['created_by'] === (int) $user['id'],
+        // админ управляет любым тестом: can_edit_material true для ROLE_ADMIN
+        'mine' => can_edit_material($user, (string) $root['created_by']),
     ];
 }
 
 page('teacher/tests.php', ['user' => $user, 'rows' => $rows],
-    ['title' => 'Мои тесты', 'active' => 't-tests', 'user' => $user]);
+    ['title' => 'Мои тесты', 'active' => $user['role_code'] === ROLE_ADMIN ? 'a-materials' : 't-tests', 'user' => $user]);

@@ -191,6 +191,11 @@
                     if (cancelBtn) { cancelBtn.disabled = false; }
                     return;
                 }
+                // Оценки сохранены: снимаем флаг «есть несохранённые изменения».
+                // Без этого beforeunload покажет системный диалог «Остаться на
+                // странице?», window.location.reload() не выполнится, и журнал
+                // «зависнет» с заблокированными кнопками (краш после POST).
+                pending.clear();
                 window.location.reload();
             });
         });

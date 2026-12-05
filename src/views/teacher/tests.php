@@ -2,7 +2,7 @@
     <h1>Мои тесты</h1>
     <a class="btn btn-primary" href="<?= e(url('teacher/test_edit.php')) ?>">+ Создать тест</a>
 </div>
-<p style="color:var(--text-muted)">Тесты общие для курса. После первой попытки тест блокируется — правки только новой версией (кнопка «Создать новую версию»).</p>
+<p style="color:var(--text-muted)">Тесты общие для курса. После первой попытки учеников вопросы фиксируются — тест остаётся доступным для прохождения, а правки вносятся только новой версией (кнопка «Создать новую версию»).</p>
 
 <div class="card">
     <div class="table-wrap">
@@ -22,12 +22,13 @@
                     <td><?= (int) $r['questions'] ?></td>
                     <td><?= (int) $r['attempts'] ?></td>
                     <td>
-                        <?php if ($latest['locked_at']): ?>
-                            <span class="badge badge-danger">Заблокирован</span>
-                        <?php elseif ($latest['is_published']): ?>
+                        <?php if ($latest['is_published']): ?>
                             <span class="badge badge-success">Опубликован</span>
                         <?php else: ?>
                             <span class="badge badge-muted">Черновик</span>
+                        <?php endif; ?>
+                        <?php if ($latest['locked_at']): ?>
+                            <span class="badge">Вопросы зафиксированы</span>
                         <?php endif; ?>
                     </td>
                     <td style="white-space:nowrap">
