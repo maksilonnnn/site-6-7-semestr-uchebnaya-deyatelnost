@@ -11,7 +11,7 @@ if (PHP_SAPI !== 'cli') {
 }
 
 define('OPORA_ROOT', dirname(__DIR__));
-$_SERVER['SCRIPT_NAME'] = '/public/index.php'; // base_url() => '/public/'
+$_SERVER['SCRIPT_NAME'] = '/public/index.php'; // base_url() => '/public'
 
 require OPORA_ROOT . '/src/bootstrap.php';
 

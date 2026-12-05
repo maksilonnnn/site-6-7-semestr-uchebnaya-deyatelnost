@@ -9,7 +9,7 @@ function e(mixed $value): string
     return htmlspecialchars((string) $value, ENT_QUOTES, 'UTF-8');
 }
 
-/** Базовый URL до корня public/ — работает и под Apache (/opora/public/...), и у php -S (/). */
+/** Базовый URL до корня public/ без завершающего слэша — работает и под Apache (/opora/public/...), и у php -S (/). */
 function base_url(): string
 {
     static $base = null;
@@ -18,7 +18,7 @@ function base_url(): string
     }
     $script = $_SERVER['SCRIPT_NAME'] ?? '';
     $pos = strpos($script, '/public/');
-    $base = ($pos !== false) ? substr($script, 0, $pos + 8) : '';
+    $base = ($pos !== false) ? substr($script, 0, $pos + 7) : '';
     return $base;
 }
 
