@@ -1,5 +1,5 @@
 <h1>Все материалы</h1>
-<p style="color:var(--text-muted)">Администратор видит и редактирует всё; вопросы заблокированного теста — только для чтения (FR-ADMIN-8).</p>
+<p style="color:var(--text-muted)">Администратор видит и редактирует всё: уроки, тесты, результаты. Вопросы теста, который уже проходили, — только для чтения (FR-ADMIN-8).</p>
 
 <h3 style="font-size:16px;margin-top:18px">Уроки</h3>
 <div class="card">
@@ -41,11 +41,14 @@
                 <td><?= (int) $t['questions'] ?></td>
                 <td><?= e($t['author_name']) ?></td>
                 <td>
-                    <?php if ($t['locked_at']): ?><span class="badge badge-danger">Заблокирован</span>
-                    <?php elseif ($t['is_published']): ?><span class="badge badge-success">Опубликован</span>
+                    <?php if ($t['is_published']): ?><span class="badge badge-success">Опубликован</span>
                     <?php else: ?><span class="badge badge-muted">Черновик</span><?php endif; ?>
+                    <?php if ($t['locked_at']): ?><span class="badge">Вопросы зафиксированы</span><?php endif; ?>
                 </td>
-                <td><a class="btn btn-ghost btn-sm" href="<?= e(url('teacher/test_edit.php?id=' . $t['id'])) ?>">Открыть</a></td>
+                <td style="white-space:nowrap">
+                    <a class="btn btn-ghost btn-sm" href="<?= e(url('teacher/test_edit.php?id=' . $t['id'])) ?>">Открыть</a>
+                    <a class="btn btn-ghost btn-sm" href="<?= e(url('teacher/results.php?test_id=' . $t['id'])) ?>">Результаты</a>
+                </td>
             </tr>
         <?php endforeach; ?>
         </tbody>
