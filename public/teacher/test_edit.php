@@ -144,9 +144,26 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $errors['question'] = $res;
     } elseif ($action === 'delete_question' && $test) {
         $qid = (int) ($_POST['question_id'] ?? 0);
-        dbq('DELETE FROM answer_options WHERE question_id = ?', [$qid]);
-        dbq('DELETE FROM questions WHERE id = ? AND test_id = ?', [$qid, (int) $test['id']]);
-        flash_add('success', 'Вопрос удалён');
+        // Вопрос обязательно должен принадлежать текущему тесту (защита от IDOR).
+        $owned = db_val('SELECT id FROM questions WHERE id = ? AND test_id = ?', [$qid, (int) $test['id']]);
+        if (!$owned) {
+            flash_add('error', 'Вопрос не найден в этом тесте');
+            redirect('teacher/test_edit.php?id=' . $test['id']);
+        }
+        $pdo = db();
+        $pdo->beginTransaction();
+        try {
+            dbq('DELETE FROM answer_options WHERE question_id = ?', [$qid]);
+            dbq('DELETE FROM questions WHERE id = ? AND test_id = ?', [$qid, (int) $test['id']]);
+            $pdo->commit();
+            flash_add('success', 'Вопрос удалён');
+        } catch (Throwable $ex) {
+            if ($pdo->inTransaction()) {
+                $pdo->rollBack();
+            }
+            error_log('[opora] delete_question: ' . $ex->getMessage());
+            flash_add('error', 'Не удалось удалить вопрос');
+        }
         redirect('teacher/test_edit.php?id=' . $test['id']);
     } elseif ($action === 'new_version' && $test) {
         [$ok, $res] = test_create_new_version((int) $test['id'], (int) $user['id']);
