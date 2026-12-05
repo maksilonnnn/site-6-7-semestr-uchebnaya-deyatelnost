@@ -12,7 +12,16 @@
                 <td style="font-weight:600"><?= e($l['title']) ?></td>
                 <td><?= e($l['author_name']) ?></td>
                 <td><span class="badge <?= $l['is_published'] ? 'badge-success' : 'badge-muted' ?>"><?= $l['is_published'] ? 'Опубликован' : 'Черновик' ?></span></td>
-                <td><a class="btn btn-ghost btn-sm" href="<?= e(url('teacher/lesson_edit.php?id=' . $l['id'])) ?>">Открыть</a></td>
+                <td style="white-space:nowrap">
+                    <a class="btn btn-ghost btn-sm" href="<?= e(url('teacher/lesson_edit.php?id=' . $l['id'])) ?>">Открыть</a>
+                    <form method="post" style="display:inline" action="<?= e(url('teacher/lessons.php')) ?>"
+                          data-confirm="Удалить урок «<?= e($l['title']) ?>»? Он исчезнет из курса учеников; история попыток и оценок сохранится.">
+                        <?= csrf_field() ?>
+                        <input type="hidden" name="action" value="delete_lesson">
+                        <input type="hidden" name="lesson_id" value="<?= (int) $l['id'] ?>">
+                        <button class="btn btn-danger btn-sm">Удалить</button>
+                    </form>
+                </td>
             </tr>
         <?php endforeach; ?>
         </tbody>
