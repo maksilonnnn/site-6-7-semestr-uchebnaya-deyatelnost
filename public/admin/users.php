@@ -59,7 +59,7 @@ $search = trim($_GET['q'] ?? '');
 $roleFilter = $_GET['role'] ?? '';
 $statusFilter = $_GET['status'] ?? '';
 
-$where = ['1=1'];
+$where = ['u.deleted_at IS NULL'];
 $params = [];
 if ($search !== '') {
     $where[] = '(u.last_name LIKE ? OR u.first_name LIKE ? OR u.email LIKE ?)';
