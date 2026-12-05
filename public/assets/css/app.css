@@ -277,7 +277,7 @@ td.grade-cell-wrap { cursor: pointer; }
 }
 .pagination .current { background: var(--accent); color: var(--ink-900); border-color: var(--accent); font-weight: 700; }
 
-/* ------- гостевые страницы: главная, правила, помощь (обычный поток, без сайдбара) ------- */
+/* ------- гостевые страницы: главная и вход/регистрация (обычный поток, без сайдбара) ------- */
 .guest-topbar { position: sticky; top: 0; }
 .guest-content { max-width: 1100px; }
 .guest-footer { padding-top: 0; }
