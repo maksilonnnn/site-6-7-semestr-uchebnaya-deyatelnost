@@ -223,6 +223,16 @@ function register_student(array $in): array
         return [false, ['invite_code' => 'Слишком много неудачных попыток ввода кода. Попробуйте через час']];
     }
 
+    // Лимит успешных регистраций с одного IP за час (M5): школьный NAT — до 30.
+    $successLimit = (int) (config()['registration_success_limit_per_hour'] ?? 30);
+    $successes = (int) db_val(
+        'SELECT COUNT(*) FROM registration_attempts WHERE ip_address = ? AND attempted_at > ? AND success = 1',
+        [$ip, $hourAgo]
+    );
+    if ($successes >= $successLimit) {
+        return [false, ['invite_code' => 'Слишком много регистраций с этого адреса. Попробуйте позже']];
+    }
+
     if (db_val('SELECT id FROM users WHERE email = ?', [$email])) {
         return [false, ['email' => 'Этот email уже зарегистрирован']]; // FR-AUTH-4
     }

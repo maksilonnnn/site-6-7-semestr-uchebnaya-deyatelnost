@@ -15,6 +15,8 @@ return [
     ],
     // Часовой пояс системы (раздел 7.10): всё время — московское
     'timezone'      => 'Europe/Moscow',
+    // Лимит успешных регистраций с одного IP за час (школьный NAT — целый класс)
+    'registration_success_limit_per_hour' => 30,
     // Имя сайта по умолчанию (используется, пока не задано в settings)
     // Каталог логов ошибок (вне public)
     'storage_path'  => dirname(__DIR__) . '/storage',
