@@ -67,12 +67,10 @@ function notification_templates(): array
     ];
 }
 
-/** Подставить {плейсхолдеры} в шаблон. **текст** → <strong>. */
+/** Подставить {плейсхолдеры} в шаблон. Текст остаётся «сырым»: **x** обрабатывает JS при выводе. */
 function notification_fill(string $template, array $params): string
 {
-    $text = preg_replace_callback('/\{(\w+)\}/', fn($m) => (string) ($params[$m[1]] ?? ''), $template);
-    $text = e($text);
-    return preg_replace('/\*\*([^*]+)\*\*/u', '<strong>$1</strong>', $text);
+    return preg_replace_callback('/\{(\w+)\}/', fn($m) => (string) ($params[$m[1]] ?? ''), $template);
 }
 
 /**
