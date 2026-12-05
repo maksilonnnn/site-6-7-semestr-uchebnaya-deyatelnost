@@ -99,6 +99,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
     $action = $_POST['action'] ?? '';
 
+    // Блокировка после первой попытки (FR-TEST-14, правило 29): вопросы можно
+    // менять только в новой версии. new_version и publish остаются доступны.
+    $editActions = ['save_test', 'add_question', 'edit_question', 'delete_question'];
+    if ($test && $test['locked_at'] && in_array($action, $editActions, true)) {
+        http_403($LOCKED_MESSAGE);
+    }
+
     if ($action === 'save_test') {
         $title = trim($_POST['title'] ?? '');
         $description = trim($_POST['description'] ?? '');
