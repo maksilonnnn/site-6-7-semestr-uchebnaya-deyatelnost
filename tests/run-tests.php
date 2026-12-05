@@ -1647,6 +1647,31 @@ t('R4: grades.js сбрасывает несохранённые изменен�
     assert_true($clear < $reload, 'очистка выполняется ДО reload: диалог «Остаться на странице?» не появится');
 });
 
+t('R5: панель скрывается после сохранения, зелёный toast живёт 5 секунд', function () {
+    $c = new TestHttpClient();
+    [$st, $js] = $c->request('GET', $GLOBALS['__BASE'] . '/assets/js/grades.js');
+    assert_same(200, $st);
+    assert_contains($js, 'toast-success', 'toast использует зелёный стиль проекта');
+    assert_contains($js, 'Все данные сохранены', 'текст подтверждения присутствует');
+    assert_contains($js, '5000', 'toast исчезает через 5 секунд');
+    assert_contains($js, 'sessionStorage', 'toast переживает перезагрузку страницы');
+    assert_contains($js, 'scrollTo(0, 0)', 'страница поднимается к сообщению сверху');
+
+    // Панель скрывается ДО перезагрузки; инвариант R4 не нарушен
+    $clear = strpos($js, 'pending.clear()');
+    $reload = strpos($js, 'window.location.reload()');
+    assert_true($clear !== false && $reload !== false && $clear < $reload,
+        'R4 не сломан: pending.clear() выполняется до reload');
+    assert_true(strpos(substr($js, $clear, $reload - $clear), 'refreshActions') !== false,
+        'панель скрывается (refreshActions) между clear и reload');
+
+    // CSS-фикс: атрибут hidden действительно скрывает панель
+    [$st, $css] = $c->request('GET', $GLOBALS['__BASE'] . '/assets/css/app.css');
+    assert_same(200, $st);
+    assert_contains($css, '.grade-actions[hidden]', 'селектор hidden починен');
+    assert_not_contains($css, 'grade-actionsidden', 'битой опечатки больше нет');
+});
+
 // ============================================================================
 section('13. Очистка после suite: фикстуры seed как после импорта');
 
