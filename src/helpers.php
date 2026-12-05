@@ -106,7 +106,7 @@ function json_out(array $data, int $status = 200): never
 /** Редирект (для POST-Redirect-GET). */
 function redirect(string $path): never
 {
-    header('Location: ' . (str_starts_with($path, 'http') ? $path : url($path)));
+    header('Location: ' . (preg_match('~^https?://~i', $path) ? $path : url($path)));
     exit;
 }
 
