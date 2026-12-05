@@ -25,6 +25,17 @@ require_once __DIR__ . '/content.php';
 date_default_timezone_set(config()['timezone'] ?? 'Europe/Moscow');
 mb_internal_encoding('UTF-8');
 
+// M7: массивы в обычных POST-полях (last_name[]=x, password[]=x) приводили к
+// TypeError в trim()/password_verify(). Поля-массивы допускаем только по allowlist.
+if (PHP_SAPI !== 'cli' && ($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
+    $arrayFields = ['options'];
+    foreach ($_POST as $key => $value) {
+        if (is_array($value) && !in_array($key, $arrayFields, true)) {
+            $_POST[$key] = '';
+        }
+    }
+}
+
 if (PHP_SAPI !== 'cli') {
     // Сессия (раздел 11.5): httponly, samesite=Lax; secure добавляется на HTTPS-хостинге
     $secure = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off');

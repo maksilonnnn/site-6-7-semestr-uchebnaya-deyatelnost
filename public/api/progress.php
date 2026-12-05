@@ -5,7 +5,7 @@ require_once __DIR__ . '/../../src/bootstrap.php';
 $user = require_role(ROLE_STUDENT);
 csrf_check();
 
-$body = json_decode(file_get_contents('php://input') ?: '{}', true) ?? [];
+$body = json_body();
 $lessonId = (int) ($body['lesson_id'] ?? 0);
 $complete = !empty($body['complete']);
 

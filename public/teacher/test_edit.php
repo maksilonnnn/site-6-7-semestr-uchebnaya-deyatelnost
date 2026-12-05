@@ -37,6 +37,9 @@ function save_question_from_post(array $test, ?int $questionId): array
     $options = [];
     $correct = null;
     foreach ($_POST['options'] ?? [] as $i => $opt) {
+        if (!is_string($opt)) {
+            continue; // M7: нестроковые элементы options[] пропускаем
+        }
         $optText = trim($opt);
         if ($optText === '') {
             continue;

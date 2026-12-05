@@ -9,7 +9,7 @@ require_once __DIR__ . '/../../src/bootstrap.php';
 $user = require_role(ROLE_STUDENT);
 csrf_check();
 
-$body = json_decode(file_get_contents('php://input') ?: '{}', true) ?? [];
+$body = json_body();
 $testId = (int) ($body['test_id'] ?? 0);
 
 $test = test_view($testId);

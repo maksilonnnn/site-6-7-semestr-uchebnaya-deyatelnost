@@ -103,6 +103,13 @@ function json_out(array $data, int $status = 200): never
     exit;
 }
 
+/** Тело JSON-запроса как массив; пустой массив, если это не JSON-объект/массив. */
+function json_body(): array
+{
+    $data = json_decode(file_get_contents('php://input') ?: '', true);
+    return is_array($data) ? $data : [];
+}
+
 /** Редирект (для POST-Redirect-GET). */
 function redirect(string $path): never
 {
