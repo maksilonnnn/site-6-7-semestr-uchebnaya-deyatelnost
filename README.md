@@ -81,11 +81,12 @@ opora/
 │   ├── schema.sql     # создание таблиц (порядок учитывает циклический FK users↔classes)
 │   ├── seed.sql       # демо-данные (генерируется make-seed.php)
 │   ├── seed-data.php  # исходник контента: уроки, вопросы, настройки
-│   └── make-seed.php  # генератор seed.sql: php database/make-seed.php
+│   ├── make-seed.php  # генератор seed.sql: php database/make-seed.php
+│   └── migrations/    # миграции для уже существующих баз (B6: notifications)
 ├── storage/logs/      # логи
 ├── tests/
 │   ├── bootstrap.php  # тестовая среда + HTTP-клиент с cookie-jar
-│   └── run-tests.php  # 61 тест: unit + интеграционные + HTTP (раздел 15 спеки)
+│   └── run-tests.php  # 78 тестов: unit + интеграционные + HTTP (раздел 15 спеки)
 └── README.md
 ```
 
