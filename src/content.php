@@ -14,6 +14,13 @@
  *   без уведомлений (FR-NOTIF-15); попытка оценивается по сохранённым ответам.
  */
 
+/**
+ * Небольшой допуск на сеть/часы клиента: ответы, пришедшие не позже
+ * deadline_at + этого значения, принимаются. Осознанное смягчение правила
+ * «отправка после дедлайна запрещена» — иначе последние ответы теряются.
+ */
+const ATTEMPT_GRACE_SECONDS = 15;
+
 // ----------------------------------------------------------------------------
 // Уроки
 // ----------------------------------------------------------------------------
@@ -199,7 +206,9 @@ function test_create_new_version(int $testId, int $userId): array
         $pdo->commit();
         return [true, $newId];
     } catch (Throwable $ex) {
-        $pdo->rollBack();
+        if ($pdo->inTransaction()) {
+            $pdo->rollBack();
+        }
         error_log('[opora] new version failed: ' . $ex->getMessage());
         return [false, 'Не удалось создать версию теста'];
     }
@@ -233,30 +242,37 @@ function test_publish_version(int $testId): array
         // (задаётся при создании версии, раздел 8.2). Нормализация не требуется.
         $pdo->commit();
 
-        // Уведомление ученикам курса о новом тесте (правило 13)
-        $publisher = current_user();
-        if ($publisher) {
-            $lessonTitle = $test['lesson_id']
-                ? (string) db_val('SELECT title FROM lessons WHERE id = ?', [$test['lesson_id']])
-                : '';
-            foreach (db_all(
-                "SELECT id FROM users WHERE class_id IS NOT NULL AND deleted_at IS NULL
-                 AND role_id = (SELECT id FROM roles WHERE code = 'student')"
-            ) as $u) {
-                notify_user((int) $u['id'], 'test_published', [
-                    'title' => $test['title'], 'lesson' => $lessonTitle,
-                    'id' => $testId, 'entity_type' => 'test', 'entity_id' => $testId,
+        // Уведомления — после commit и в собственном try/catch: их сбой не должен
+        // откатывать уже опубликованную версию (L2).
+        try {
+            $publisher = current_user();
+            if ($publisher) {
+                $lessonTitle = $test['lesson_id']
+                    ? (string) db_val('SELECT title FROM lessons WHERE id = ?', [$test['lesson_id']])
+                    : '';
+                foreach (db_all(
+                    "SELECT id FROM users WHERE class_id IS NOT NULL AND deleted_at IS NULL
+                     AND role_id = (SELECT id FROM roles WHERE code = 'student')"
+                ) as $u) {
+                    notify_user((int) $u['id'], 'test_published', [
+                        'title' => $test['title'], 'lesson' => $lessonTitle,
+                        'id' => $testId, 'entity_type' => 'test', 'entity_id' => $testId,
+                    ]);
+                }
+                notify_admins('system_published', [
+                    'teacher' => $publisher['last_name'] . ' ' . $publisher['first_name'],
+                    'type' => 'тест', 'title' => $test['title'],
+                    'entity_type' => 'test', 'entity_id' => $testId,
                 ]);
             }
-            notify_admins('system_published', [
-                'teacher' => $publisher['last_name'] . ' ' . $publisher['first_name'],
-                'type' => 'тест', 'title' => $test['title'],
-                'entity_type' => 'test', 'entity_id' => $testId,
-            ]);
+        } catch (Throwable $notifyEx) {
+            error_log('[opora] publish notifications failed: ' . $notifyEx->getMessage());
         }
         return [true, null];
     } catch (Throwable $ex) {
-        $pdo->rollBack();
+        if ($pdo->inTransaction()) {
+            $pdo->rollBack();
+        }
         error_log('[opora] publish version failed: ' . $ex->getMessage());
         return [false, 'Не удалось опубликовать тест'];
     }
@@ -400,7 +416,7 @@ function attempt_save_answer(array $attempt, int $questionId, ?int $optionId): a
     if ($attempt['status'] !== 'in_progress') {
         return [false, 'Попытка уже завершена']; // раздел 11.8
     }
-    if ($attempt['deadline_at'] && strtotime($attempt['deadline_at']) <= time()) {
+    if ($attempt['deadline_at'] && strtotime($attempt['deadline_at']) + ATTEMPT_GRACE_SECONDS < time()) {
         attempt_finish($attempt, 'expired');
         return [false, 'Время вышло, попытка завершена'];
     }

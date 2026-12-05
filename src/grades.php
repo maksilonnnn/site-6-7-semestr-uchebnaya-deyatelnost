@@ -178,7 +178,7 @@ function grade_set(array $teacher, int $studentId, string $scope, ?int $testId, 
                 'UPDATE grades SET value = ?, comment = ?, teacher_id = ?, graded_at = ?, updated_at = ? WHERE id = ?',
                 [$value, $comment !== '' ? $comment : null, (int) $teacher['id'], now(), now(), (int) $existing['id']]
             );
-            notify_user($studentId, 'grade_changed', $params);
+            $notifyType = 'grade_changed';
         } else {
             dbq(
                 'INSERT INTO grades (student_id, scope, test_id, topic_id, teacher_id, value, comment, graded_at, created_at)
@@ -191,12 +191,21 @@ function grade_set(array $teacher, int $studentId, string $scope, ?int $testId, 
                     $comment !== '' ? $comment : null, now(), now(),
                 ]
             );
-            notify_user($studentId, 'grade_added', $params);
+            $notifyType = 'grade_added';
         }
         db()->commit();
+
+        // Уведомление — после commit: его сбой не откатывает сохранённую оценку (L2).
+        try {
+            notify_user($studentId, $notifyType, $params);
+        } catch (Throwable $notifyEx) {
+            error_log('[opora] grade notification failed: ' . $notifyEx->getMessage());
+        }
         return [true, null];
     } catch (Throwable $ex) {
-        db()->rollBack();
+        if (db()->inTransaction()) {
+            db()->rollBack();
+        }
         error_log('[opora] grade_set: ' . $ex->getMessage());
         return [false, 'Не удалось сохранить оценку'];
     }

@@ -24,21 +24,6 @@ function notification_templates(): array
             'text'  => 'Оценка за {what} удалена.',
             'link'  => '/grades.php',
         ],
-        'meeting_created' => [
-            'title' => 'Назначена встреча',
-            'text'  => '«{title}» — {date} в {time}. {teacher}.',
-            'link'  => '/meetings.php',
-        ],
-        'meeting_changed' => [
-            'title' => 'Встреча перенесена',
-            'text'  => '«{title}» перенесена на {date} в {time}.',
-            'link'  => '/meetings.php',
-        ],
-        'meeting_cancelled' => [
-            'title' => 'Встреча отменена',
-            'text'  => 'Встреча «{title}» отменена.',
-            'link'  => '/meetings.php',
-        ],
         'lesson_published' => [
             'title' => 'Новый урок',
             'text'  => 'Опубликован урок «{title}».',
@@ -82,12 +67,10 @@ function notification_templates(): array
     ];
 }
 
-/** Подставить {плейсхолдеры} в шаблон. **текст** → <strong>. */
+/** Подставить {плейсхолдеры} в шаблон. Текст остаётся «сырым»: **x** обрабатывает JS при выводе. */
 function notification_fill(string $template, array $params): string
 {
-    $text = preg_replace_callback('/\{(\w+)\}/', fn($m) => (string) ($params[$m[1]] ?? ''), $template);
-    $text = e($text);
-    return preg_replace('/\*\*([^*]+)\*\*/u', '<strong>$1</strong>', $text);
+    return preg_replace_callback('/\{(\w+)\}/', fn($m) => (string) ($params[$m[1]] ?? ''), $template);
 }
 
 /**
@@ -120,7 +103,7 @@ function notify_user(int $userId, string $type, array $params = []): void
     );
 }
 
-/** Уведомить всех учеников класса (встречи, публикации). */
+/** Уведомить всех учеников класса (публикации уроков). */
 function notify_class_students(int $classId, string $type, array $params = []): void
 {
     if (!notifications_enabled()) {
@@ -199,7 +182,7 @@ function notify_test_completed(array $attempt, array $test, array $student): voi
         'test'    => $test['title'],
         'score'   => (int) $attempt['score'],
         'max'     => (int) $attempt['max_score'],
-        'id'      => (int) $test['id'],
+        'id'      => $familyRoot,
         'entity_type' => 'test',
         'entity_id'   => (int) $test['id'],
     ];

@@ -30,11 +30,13 @@
                             <span class="badge badge-muted">Черновик</span>
                         <?php endif; ?>
                     </td>
-                    <td>
+                    <td style="white-space:nowrap">
                         <?php if ($r['mine']): ?>
                             <a class="btn btn-ghost btn-sm" href="<?= e(url('teacher/test_edit.php?id=' . $latest['id'])) ?>">Вопросы</a>
-                        <?php else: ?>
-                            <span style="font-size:12px;color:var(--text-muted)">автор — другой преподаватель</span>
+                        <?php endif; ?>
+                        <a class="btn btn-ghost btn-sm" href="<?= e(url('test.php?id=' . $latest['id'])) ?>">Просмотр</a>
+                        <?php if (!$r['mine']): ?>
+                            <div style="font-size:12px;color:var(--text-muted);margin-top:4px">автор — другой преподаватель</div>
                         <?php endif; ?>
                     </td>
                 </tr>

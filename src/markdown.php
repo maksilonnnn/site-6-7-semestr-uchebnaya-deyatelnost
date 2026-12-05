@@ -22,7 +22,7 @@ function md_inline(string $text): string
         '/\[([^\]]+)\]\(([^)\s]+)\)/u',
         function (array $m) {
             $url = $m[2];
-            $safe = preg_match('#^(https?://|#|/)[^\s]*$#i', $url) === 1;
+            $safe = preg_match('~^(https?://|#|/(?!/))[^\s]*$~i', $url) === 1;
             $href = $safe ? $url : '#';
             $ext = str_starts_with($url, 'http');
             $attrs = $ext ? ' target="_blank" rel="noopener noreferrer"' : '';
@@ -86,8 +86,9 @@ function markdown_to_html(string $markdown): string
             $closeList();
             $closeQuote();
             $cells = array_map('trim', explode('|', trim($trimmed, '|')));
-            // разделитель |---|---| пропускаем
-            if (!preg_match('/^:?-{2,}:?$/', implode('', $cells))) {
+            // разделитель |---|---| / |:---:|:---:| пропускаем, если КАЖДАЯ ячейка — разделитель
+            $isSep = $cells && !array_filter($cells, fn($c) => !preg_match('/^:?-{2,}:?$/', $c));
+            if (!$isSep) {
                 $tableRows[] = $cells;
             }
             continue;

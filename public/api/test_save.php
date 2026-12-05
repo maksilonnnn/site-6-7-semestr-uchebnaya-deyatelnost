@@ -5,9 +5,9 @@ require_once __DIR__ . '/../../src/bootstrap.php';
 $user = require_role(ROLE_STUDENT);
 csrf_check();
 
-$body = json_decode(file_get_contents('php://input') ?: '{}', true) ?? [];
+$body = json_body();
 $attemptId = (int) ($body['attempt_id'] ?? 0);
-$answers = $body['answers'] ?? [];
+$answers = is_array($body['answers'] ?? null) ? $body['answers'] : [];
 
 $attempt = db_row('SELECT * FROM test_attempts WHERE id = ?', [$attemptId]);
 if (!$attempt || (int) $attempt['student_id'] !== (int) $user['id']) {

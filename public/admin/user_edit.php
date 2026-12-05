@@ -23,7 +23,7 @@ if ($id && !$target) {
 }
 $isOtherAdmin = $target && $target['role_code'] === 'admin' && (int) $target['id'] !== (int) $user['id'];
 $classes = db_all('SELECT * FROM classes ORDER BY name');
-$teachers = db_all("SELECT u.id, u.last_name, u.first_name FROM users u JOIN roles r ON r.id = u.role_id WHERE r.code = 'teacher' AND u.deleted_at = 0 ORDER BY u.last_name");
+$teachers = db_all("SELECT u.id, u.last_name, u.first_name FROM users u JOIN roles r ON r.id = u.role_id WHERE r.code = 'teacher' AND u.deleted_at IS NULL ORDER BY u.last_name");
 
 $errors = [];
 $old = [
@@ -101,6 +101,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $classId = $newRole === 'student' ? $newClassId : null; // не-ученик без класса
 
             $pdo = db();
+            $check = null;
             $pdo->beginTransaction(); // смена роли и класс — одна транзакция (FR-ADMIN-12)
             try {
                 if ($target) {

@@ -22,23 +22,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
 $content = <<<'HTML'
 <div class="auth-shell">
-    <div class="auth-brand">
-        <div class="logo-row">
-            <div class="logo-mark">Оп</div>
-            <div class="brand-name">опора</div>
-        </div>
-        <h1>Учиться получается</h1>
-        <p class="sub">Информатика для 10 класса: теория, тесты и обратная связь в одном месте.</p>
-        <ul class="auth-points">
-            <li>Теория и тесты в одном месте</li>
-            <li>Оценки и прогресс всегда под рукой</li>
-            <li>Встречи с преподавателем без лишних ссылок</li>
-        </ul>
-    </div>
     <div class="auth-side">
         <div class="auth-card">
-            <h2>Вход в аккаунт</h2>
-            <p class="auth-sub">Введите email и пароль</p>
+            <h2 class="auth-title-center">Вход в аккаунт сервиса</h2>
 HTML;
 if ($error) {
     $content .= '<div class="auth-error">' . e($error) . '</div>';

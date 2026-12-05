@@ -10,6 +10,10 @@ if (!$attempt || (int) $attempt['student_id'] !== (int) $user['id']) {
     http_404(); // чужие попытки по прямому URL не открываются (15.2)
 }
 $attempt = attempt_expire_lazy($attempt);
+// FR-TEST-4: правильные ответы недоступны, пока попытка не завершена.
+if ($attempt['status'] === 'in_progress') {
+    redirect('test.php?id=' . (int) $attempt['test_id']);
+}
 $test = test_view((int) $attempt['test_id']);
 if (!$test) {
     http_404();

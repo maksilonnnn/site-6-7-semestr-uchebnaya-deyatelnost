@@ -1,7 +1,7 @@
 <?php
 /** Создание и редактирование урока (FR-LESSON-5, 7; валидация — раздел 10.2). */
 require_once __DIR__ . '/../../src/bootstrap.php';
-$user = require_role(ROLE_TEACHER);
+$user = require_role(ROLE_TEACHER, ROLE_ADMIN);
 
 $id = (int) ($_GET['id'] ?? 0);
 $lesson = $id ? db_row('SELECT * FROM lessons WHERE id = ? AND deleted_at IS NULL', [$id]) : null;
@@ -83,4 +83,4 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
 page('teacher/lesson_edit.php', [
     'user' => $user, 'lesson' => $lesson, 'errors' => $errors, 'old' => $old,
-], ['title' => $lesson ? 'Редактирование урока' : 'Новый урок', 'active' => 't-lessons', 'user' => $user]);
+], ['title' => $lesson ? 'Редактирование урока' : 'Новый урок', 'active' => $user['role_code'] === ROLE_ADMIN ? 'a-materials' : 't-lessons', 'user' => $user]);

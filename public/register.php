@@ -8,9 +8,9 @@ if ($user) {
 }
 
 if (!setting_bool('registration_open')) {
-    $content = '<div class="auth-shell"><div class="auth-side" style="grid-column:1/-1">'
-        . '<div class="auth-card"><h2>Регистрация закрыта</h2>'
-        . '<p class="auth-sub">Обратитесь к администратору системы.</p></div></div></div>';
+    $content = '<div class="auth-shell"><div class="auth-side">'
+        . '<div class="auth-card"><h2 class="auth-title-center">Регистрация закрыта</h2>'
+        . '<p class="auth-sub auth-title-center">Обратитесь к администратору системы.</p></div></div></div>';
     $pageTitle = 'Регистрация';
     include __DIR__ . '/../src/views/layout/auth.php';
     exit;
@@ -30,7 +30,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         // сразу вход после регистрации (раздел 4.1)
         session_regenerate_id(true);
         $_SESSION['user_id'] = (int) $result;
-        flash_add('success', 'Аккаунт создан. Добро пожаловать в «Опору»!');
+        flash_add('success', 'Аккаунт создан. Добро пожаловать!');
         redirect('dashboard.php');
     }
     $errors = $result;
@@ -45,21 +45,10 @@ $err = fn(string $key) => isset($errors[$key])
     : '';
 
 $content = '<div class="auth-shell">
-    <div class="auth-brand">
-        <div class="logo-row"><div class="logo-mark">Оп</div><div class="brand-name">опора</div></div>
-        <div class="tagline">учиться получается</div>
-        <h1>Учиться получается</h1>
-        <p class="sub">Информатика для 10 класса: теория, тесты и обратная связь в одном месте.</p>
-        <ul class="auth-points">
-            <li>Теория и тесты в одном месте</li>
-            <li>Оценки и прогресс всегда под рукой</li>
-            <li>Встречи с преподавателем без лишних ссылок</li>
-        </ul>
-    </div>
     <div class="auth-side">
         <div class="auth-card">
-            <h2>Создать аккаунт</h2>
-            <p class="auth-sub">Заполните данные, чтобы начать обучение</p>';
+            <h2 class="auth-title-center">Создать аккаунт</h2>
+            <p class="auth-sub auth-title-center">Заполните данные, чтобы начать обучение</p>';
 if ($topError) {
     $content .= '<div class="auth-error">' . e($topError) . '</div>';
 }
@@ -77,13 +66,9 @@ $content .= '<form method="post" data-loading>' . csrf_field() . '
         <input type="email" id="email" name="email" placeholder="example@mail.com" value="' . e($old['email']) . '" required>' . $err('email') . '</div>
     <div class="field"><label for="password">Пароль</label>
         <input type="password" id="password" name="password" placeholder="Минимум 8 символов" required>
-        <div class="hint">8–72 байта, минимум буква, цифра и спецсимвол</div>' . $err('password') . '</div>
+        ' . $err('password') . '</div>
     <div class="field"><label for="password_confirm">Повторите пароль</label>
         <input type="password" id="password_confirm" name="password_confirm" placeholder="Ещё раз" required>' . $err('password_confirm') . '</div>
-    <div class="field" style="display:flex;gap:10px;align-items:flex-start">
-        <input type="checkbox" id="accept_rules" name="accept_rules" value="1" style="width:auto;height:auto;margin-top:4px">
-        <label for="accept_rules" style="font-weight:400;margin:0">Я принимаю <a href="rules.php">правила использования</a></label>
-    </div>' . $err('accept_rules') . '
     <button type="submit" class="btn btn-primary" style="width:100%">Зарегистрироваться</button>
 </form>
 <div class="auth-link">Уже есть аккаунт? <a href="login.php">Войти</a></div>

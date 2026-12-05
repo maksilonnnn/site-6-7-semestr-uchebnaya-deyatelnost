@@ -10,7 +10,7 @@ $homeHref = $user ? url(role_home($user['role_code'])) : url('index.php');
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title><?= e($code) ?> — <?= e(setting('site_name')) ?></title>
+    <title><?= e($code) ?></title>
     <link rel="stylesheet" href="<?= e(asset('css/tokens.css')) ?>">
     <link rel="stylesheet" href="<?= e(asset('css/app.css')) ?>">
 </head>

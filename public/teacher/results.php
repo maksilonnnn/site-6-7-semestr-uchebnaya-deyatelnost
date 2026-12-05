@@ -4,8 +4,15 @@ require_once __DIR__ . '/../../src/bootstrap.php';
 $user = require_role(ROLE_TEACHER);
 
 $testId = (int) ($_GET['test_id'] ?? 0);
+// Приводим id конкретной версии к корню семейства (в т.ч. для уже сохранённых уведомлений).
+if ($testId) {
+    $testId = (int) db_val(
+        'SELECT COALESCE(family_id, id) FROM tests WHERE id = ? AND deleted_at IS NULL',
+        [$testId]
+    );
+}
 $tests = db_all(
-    "SELECT DISTINCT COALESCE(family_id, id) AS root_id FROM tests WHERE deleted_at IS NULL AND kind = 'self_control' ORDER BY root_id"
+    "SELECT DISTINCT COALESCE(family_id, id) AS root_id FROM tests WHERE deleted_at IS NULL ORDER BY root_id"
 );
 $selectedTest = null;
 foreach ($tests as $t) {

@@ -1,6 +1,10 @@
 <p><a href="<?= e(url('teacher/tests.php')) ?>" style="text-decoration:none;color:var(--text-muted);font-size:14px">← Мои тесты</a></p>
 <h1><?= $test ? e($test['title']) : 'Новый тест' ?></h1>
 
+<?php if (!$canEdit): ?>
+    <div class="alert alert-success">Просмотр теста другого преподавателя. Редактирование недоступно.</div>
+<?php endif; ?>
+
 <?php if (!$test): ?>
     <div class="card" style="max-width:640px">
         <p style="color:var(--text-muted)">Шаг 1 из 3: создайте тест, затем добавьте 5–7 вопросов (для контрольного — 20) и опубликуйте.</p>
@@ -64,25 +68,27 @@
 <?php endif; ?>
 
 <div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:16px">
-    <?php if (!$test['locked_at']): ?>
+    <?php if ($canEdit && !$test['locked_at']): ?>
         <a class="btn btn-ghost" href="#qform">+ Добавить вопрос</a>
     <?php endif; ?>
-    <?php if ($test['is_published'] === 0 && !$test['locked_at']): ?>
+    <?php if ($canEdit && $test['is_published'] === 0 && !$test['locked_at']): ?>
         <form method="post" style="display:inline"><?= csrf_field() ?>
             <input type="hidden" name="action" value="publish">
             <button class="btn btn-primary">Опубликовать тест</button>
         </form>
     <?php endif; ?>
+    <?php if ($canEdit): ?>
     <form method="post" style="display:inline"><?= csrf_field() ?>
         <input type="hidden" name="action" value="new_version">
         <button class="btn btn-dark" <?= $test['locked_at'] ? '' : 'title="Скопировать вопросы в новый черновик"' ?>>Создать новую версию</button>
     </form>
+    <?php endif; ?>
     <a class="btn btn-ghost" href="<?= e(url('teacher/results.php?test_id=' . $test['id'])) ?>">Результаты →</a>
 </div>
 
 <h3 style="font-size:16px">Вопросы</h3>
 <?php if (!$questions): ?>
-<div class="card" style="color:var(--text-muted)">Вопросов пока нет. <?= $test['locked_at'] ? '' : 'Добавьте первый вопрос ниже.' ?></div>
+<div class="card" style="color:var(--text-muted)">Вопросов пока нет. <?= ($canEdit && !$test['locked_at']) ? 'Добавьте первый вопрос ниже.' : '' ?></div>
 <?php else: foreach ($questions as $i => $q): ?>
     <div class="card question">
         <div style="display:flex;justify-content:space-between;gap:12px;align-items:flex-start">
@@ -99,7 +105,7 @@
                     <div class="explanation">Пояснение: <?= e($q['explanation']) ?></div>
                 <?php endif; ?>
             </div>
-            <?php if (!$test['locked_at']): ?>
+            <?php if ($canEdit && !$test['locked_at']): ?>
             <div style="display:flex;flex-direction:column;gap:6px">
                 <details style="min-width:420px">
                     <summary class="btn btn-ghost btn-sm" style="list-style:none">Изменить</summary>
@@ -132,7 +138,7 @@
     </div>
 <?php endforeach; endif; ?>
 
-<?php if (!$test['locked_at']): ?>
+<?php if ($canEdit && !$test['locked_at']): ?>
 <div class="card" id="qform" style="margin-top:16px">
     <h3 style="font-size:16px">Новый вопрос</h3>
     <form method="post">

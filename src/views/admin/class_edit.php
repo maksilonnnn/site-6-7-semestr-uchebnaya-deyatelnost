@@ -19,9 +19,13 @@
                     </option>
                 <?php endforeach; ?>
             </select></div>
+        <?php if ($class): ?>
         <div class="field"><label>Код класса (регистрация по нему)</label>
-            <input name="invite_code" value="<?= e($old['invite_code']) ?>" style="font-family:monospace;letter-spacing:.1em" maxlength="8" required>
-            <div class="hint">8 символов: заглавная латиница и цифры, без похожих 0/O/1/I</div></div>
+            <input value="<?= e($class['invite_code']) ?>" readonly style="font-family:monospace;letter-spacing:.1em;background:var(--accent-soft)">
+            <div class="hint">Код генерируется автоматически. Перевыпустить его можно кнопкой «Новый код» в списке классов.</div></div>
+        <?php else: ?>
+        <div class="hint" style="margin-bottom:12px">Код класса будет сгенерирован автоматически после создания.</div>
+        <?php endif; ?>
         <button type="submit" class="btn btn-primary"><?= $class ? 'Сохранить' : 'Создать класс' ?></button>
     </form>
 </div>

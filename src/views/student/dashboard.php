@@ -50,15 +50,6 @@
                 <?php endforeach; ?>
             </div>
         </section>
-
-        <?php if ($meeting): ?>
-        <section class="card" style="background:var(--beige);margin-top:16px">
-            <div style="font-size:var(--fs-caption);text-transform:uppercase;letter-spacing:.1em;color:var(--text-muted)">Ближайшая встреча</div>
-            <h3 style="margin:8px 0"><?= e($meeting['title']) ?></h3>
-            <div style="font-size:14px;color:var(--ink-800)"><?= e(fmt_datetime($meeting['starts_at'])) ?> · <?= (int) $meeting['duration_minutes'] ?> мин</div>
-            <a class="btn btn-primary btn-sm" style="margin-top:10px" href="<?= e(url('meetings.php')) ?>">Подробнее о встрече ↗</a>
-        </section>
-        <?php endif; ?>
     </div>
 
     <aside style="display:grid;gap:16px;align-content:start">
