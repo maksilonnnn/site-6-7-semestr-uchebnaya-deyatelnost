@@ -27,4 +27,8 @@ json_out([
     'attempt_id' => (int) $attemptOrError['id'],
     'deadline_at' => $attemptOrError['deadline_at'],
     'started_at' => $attemptOrError['started_at'],
+    // Секунды до дедлайна считает сервер: клиенту не нужно угадывать часовой пояс.
+    'seconds_left' => $attemptOrError['deadline_at']
+        ? max(0, strtotime($attemptOrError['deadline_at']) - time())
+        : null,
 ]);

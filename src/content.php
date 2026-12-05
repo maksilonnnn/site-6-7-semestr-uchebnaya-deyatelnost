@@ -14,6 +14,13 @@
  *   без уведомлений (FR-NOTIF-15); попытка оценивается по сохранённым ответам.
  */
 
+/**
+ * Небольшой допуск на сеть/часы клиента: ответы, пришедшие не позже
+ * deadline_at + этого значения, принимаются. Осознанное смягчение правила
+ * «отправка после дедлайна запрещена» — иначе последние ответы теряются.
+ */
+const ATTEMPT_GRACE_SECONDS = 15;
+
 // ----------------------------------------------------------------------------
 // Уроки
 // ----------------------------------------------------------------------------
@@ -400,7 +407,7 @@ function attempt_save_answer(array $attempt, int $questionId, ?int $optionId): a
     if ($attempt['status'] !== 'in_progress') {
         return [false, 'Попытка уже завершена']; // раздел 11.8
     }
-    if ($attempt['deadline_at'] && strtotime($attempt['deadline_at']) <= time()) {
+    if ($attempt['deadline_at'] && strtotime($attempt['deadline_at']) + ATTEMPT_GRACE_SECONDS < time()) {
         attempt_finish($attempt, 'expired');
         return [false, 'Время вышло, попытка завершена'];
     }

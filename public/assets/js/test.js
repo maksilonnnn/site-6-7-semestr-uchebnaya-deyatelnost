@@ -38,8 +38,8 @@
             attemptId = res.attempt_id;
             form.setAttribute("data-attempt-id", attemptId);
             if (submitBtn) { submitBtn.disabled = false; }
-            if (res.deadline_at && timerEl) {
-                startTimer(Math.max(0, new Date(res.deadline_at.replace(" ", "T") + "+03:00") - Date.now()) / 1000);
+            if (res.deadline_at && timerEl && typeof res.seconds_left === "number") {
+                startTimer(res.seconds_left);
             }
         }).catch(function () {
             var err = document.getElementById("test-error");
@@ -68,7 +68,7 @@
         startTimer(parseInt(timeLeft, 10));
     }
 
-    // Автосохранение не реже раза в 30 секунд (FR-TEST-18, P2)
+    // Автосохранение не реже раза в 30 секунд; для тестов с лимитом — раз в 10 секунд (FR-TEST-18, P2)
     function collectAnswers() {
         var data = {};
         form.querySelectorAll("input[type=radio]:checked").forEach(function (r) {
@@ -81,7 +81,7 @@
         if (!attemptId || form.getAttribute("data-finished") === "1") { return; }
         api("test_save.php", { attempt_id: parseInt(attemptId, 10), answers: collectAnswers() })
             .catch(function () {});
-    }, 30000);
+    }, timeLeft ? 10000 : 30000);
 
     // Отправка ответов на сервер (FR-TEST-5: проверка на сервере)
     function submitForm() {
@@ -96,6 +96,9 @@
         api("test_submit.php", body).then(function (res) {
             if (res.ok) {
                 window.location.href = base + "/result.php?attempt_id=" + res.attempt_id;
+            } else if (res.expired) {
+                // Время вышло: сервер завершил попытку по сохранённым ответам — сразу к результату.
+                window.location.href = base + "/result.php?attempt_id=" + body.attempt_id;
             } else {
                 var err = document.getElementById("test-error");
                 if (err) { err.textContent = res.error || "Ошибка проверки"; err.hidden = false; }
