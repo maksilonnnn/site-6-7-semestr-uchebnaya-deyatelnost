@@ -182,7 +182,7 @@ function notify_test_completed(array $attempt, array $test, array $student): voi
         'test'    => $test['title'],
         'score'   => (int) $attempt['score'],
         'max'     => (int) $attempt['max_score'],
-        'id'      => (int) $test['id'],
+        'id'      => $familyRoot,
         'entity_type' => 'test',
         'entity_id'   => (int) $test['id'],
     ];
