@@ -1523,6 +1523,131 @@ t('L3: форма пользователя открывается, список 
 });
 
 // ============================================================================
+section('12b. Регрессии обратной связи: удаление урока, «зафиксирован» вместо «заблокирован», 403 админа, журнал');
+
+t('R1: удаление урока — автором мягко, чужим преподавателем и без CSRF — нет', function () {
+    cleanup('DELETE FROM lessons WHERE id = 9996');
+    cleanup('INSERT INTO lessons (id, topic_id, title, summary, content_md, estimated_minutes, sort_order, created_by, is_published, created_at)
+             VALUES (9996, 1, "Временный урок удаления", NULL, "Текст урока", 15, 99, 2, 1, NOW())');
+
+    // Чужой преподаватель не может удалить чужой урок
+    $c = new TestHttpClient();
+    [, $lp] = $c->request('GET', $GLOBALS['__BASE'] . '/login.php');
+    $c->request('POST', $GLOBALS['__BASE'] . '/login.php', ['body' => ['email' => 'teacher2@opora.local', 'password' => 'Teacher123!', 'csrf_token' => $c->csrfFrom($lp)]]);
+    [, $page] = $c->request('GET', $GLOBALS['__BASE'] . '/teacher/lessons.php');
+    $csrf = $c->csrfFrom($page);
+    [$st] = $c->request('POST', $GLOBALS['__BASE'] . '/teacher/lessons.php', ['body' => [
+        'action' => 'delete_lesson', 'lesson_id' => 9996, 'csrf_token' => $csrf,
+    ]]);
+    assert_same(403, $st, 'чужой учитель не может удалить урок');
+    assert_same(null, db_val('SELECT deleted_at FROM lessons WHERE id = 9996'), 'урок не удалён');
+
+    // Автор без CSRF отклоняется
+    $a = new TestHttpClient();
+    [, $alp] = $a->request('GET', $GLOBALS['__BASE'] . '/login.php');
+    $a->request('POST', $GLOBALS['__BASE'] . '/login.php', ['body' => ['email' => 'teacher@opora.local', 'password' => 'Teacher123!', 'csrf_token' => $a->csrfFrom($alp)]]);
+    [$st] = $a->request('POST', $GLOBALS['__BASE'] . '/teacher/lessons.php', ['body' => [
+        'action' => 'delete_lesson', 'lesson_id' => 9996,
+    ]]);
+    assert_same(403, $st, 'без CSRF удаление отклоняется');
+    assert_same(null, db_val('SELECT deleted_at FROM lessons WHERE id = 9996'));
+
+    // Автор с CSRF — мягкое удаление, урок исчезает из списка
+    [$st] = $a->request('POST', $GLOBALS['__BASE'] . '/teacher/lessons.php', ['body' => [
+        'action' => 'delete_lesson', 'lesson_id' => 9996, 'csrf_token' => $a->csrfFrom($alp),
+    ]]);
+    assert_same(302, $st, 'автор удаляет урок (PRG-редирект)');
+    assert_true(db_val('SELECT deleted_at FROM lessons WHERE id = 9996') !== null, 'мягкое удаление применилось');
+    // Первый GET после редиректа показывает flash с названием урока — читаем его,
+    // затем проверяем уже чистый список.
+    $a->request('GET', $GLOBALS['__BASE'] . '/teacher/lessons.php');
+    [, $listPage] = $a->request('GET', $GLOBALS['__BASE'] . '/teacher/lessons.php');
+    assert_not_contains($listPage, 'Временный урок удаления', 'урок исчез из списка преподавателя');
+
+    // Админ удаляет чужой (не свой) урок
+    cleanup('UPDATE lessons SET deleted_at = NULL WHERE id = 9996');
+    $adm = admin_client();
+    [$st] = $adm->request('POST', $GLOBALS['__BASE'] . '/teacher/lessons.php', ['body' => [
+        'action' => 'delete_lesson', 'lesson_id' => 9996, 'csrf_token' => $adm->csrfFrom($adm->lastPage),
+    ]]);
+    assert_same(302, $st, 'админ может удалить любой урок');
+    assert_true(db_val('SELECT deleted_at FROM lessons WHERE id = 9996') !== null, 'админское удаление применилось');
+
+    cleanup('DELETE FROM lessons WHERE id = 9996');
+});
+
+t('R2: «Вопросы зафиксированы» вместо «Заблокирован», доступность подчёркнута', function () {
+    $c = new TestHttpClient();
+    [, $lp] = $c->request('GET', $GLOBALS['__BASE'] . '/login.php');
+    $c->request('POST', $GLOBALS['__BASE'] . '/login.php', ['body' => ['email' => 'teacher2@opora.local', 'password' => 'Teacher123!', 'csrf_token' => $c->csrfFrom($lp)]]);
+
+    // test 2 зафиксирован фикстурой (locked_at заполнен) — страница теста
+    [, $page] = $c->request('GET', $GLOBALS['__BASE'] . '/teacher/test_edit.php?id=2');
+    assert_contains($page, 'Вопросы зафиксированы', 'нейтральный бейдж на странице теста');
+    assert_contains($page, 'остаётся доступным', 'сообщение объясняет, что ученикам тест доступен');
+    assert_not_contains($page, 'Заблокирован', 'старой пугающей формулировки нет');
+
+    // Список тестов: статус публикации показан, «зафиксирован» — нейтральным бейджем
+    [, $list] = $c->request('GET', $GLOBALS['__BASE'] . '/teacher/tests.php');
+    assert_not_contains($list, 'Заблокирован');
+    assert_contains($list, 'Вопросы зафиксированы');
+
+    // «Все материалы» админа
+    $adm = admin_client();
+    [, $mat] = $adm->request('GET', $GLOBALS['__BASE'] . '/admin/materials.php');
+    assert_not_contains($mat, 'Заблокирован');
+    assert_contains($mat, 'Вопросы зафиксированы');
+});
+
+t('R3: админ открывает разделы преподавателя и чужие попытки без 403', function () {
+    $a = admin_client();
+    foreach ([
+        '/teacher/index.php', '/teacher/lessons.php', '/teacher/tests.php',
+        '/teacher/results.php', '/teacher/class.php', '/teacher/assignments.php',
+    ] as $path) {
+        [$st] = $a->request('GET', $GLOBALS['__BASE'] . $path);
+        assert_same(200, $st, "$path должен открываться админу");
+    }
+
+    // Журнал любого класса (10 Б ведёт другой преподаватель)
+    [$st] = $a->request('GET', $GLOBALS['__BASE'] . '/teacher/class.php?class_id=2');
+    assert_same(200, $st, 'журнал чужого класса доступен админу');
+
+    // questions.php — редирект на редактор, но не 403
+    [$st] = $a->request('GET', $GLOBALS['__BASE'] . '/teacher/questions.php?test_id=1');
+    assert_same(302, $st, 'questions.php редиректит, а не 403');
+
+    // Результат чужой попытки (Волкова, попытка id 2): админ видит
+    [$st] = $a->request('GET', $GLOBALS['__BASE'] . '/result.php?attempt_id=2');
+    assert_same(200, $st, 'админ открывает попытку ученика');
+
+    // Преподаватель чужого класса попытку не видит
+    $t = new TestHttpClient();
+    [, $tlp] = $t->request('GET', $GLOBALS['__BASE'] . '/login.php');
+    $t->request('POST', $GLOBALS['__BASE'] . '/login.php', ['body' => ['email' => 'teacher2@opora.local', 'password' => 'Teacher123!', 'csrf_token' => $t->csrfFrom($tlp)]]);
+    [$st] = $t->request('GET', $GLOBALS['__BASE'] . '/result.php?attempt_id=2');
+    assert_same(404, $st, 'преподаватель чужого класса попытку не видит');
+
+    // Преподаватель своего класса видит
+    $c = new TestHttpClient();
+    [, $clp] = $c->request('GET', $GLOBALS['__BASE'] . '/login.php');
+    $c->request('POST', $GLOBALS['__BASE'] . '/login.php', ['body' => ['email' => 'teacher@opora.local', 'password' => 'Teacher123!', 'csrf_token' => $c->csrfFrom($clp)]]);
+    [$st] = $c->request('GET', $GLOBALS['__BASE'] . '/result.php?attempt_id=2');
+    assert_same(200, $st, 'преподаватель класса видит попытку своего ученика');
+});
+
+t('R4: grades.js сбрасывает несохранённые изменения ДО перезагрузки страницы', function () {
+    $c = new TestHttpClient();
+    [$st, $js] = $c->request('GET', $GLOBALS['__BASE'] . '/assets/js/grades.js');
+    assert_same(200, $st);
+    $clear = strpos($js, 'pending.clear()');
+    $reload = strpos($js, 'window.location.reload()');
+    assert_true($clear !== false, 'pending.clear() присутствует в grades.js');
+    assert_true($reload !== false, 'window.location.reload() присутствует');
+    assert_true($clear < $reload, 'очистка выполняется ДО reload: диалог «Остаться на странице?» не появится');
+});
+
+// ============================================================================
 section('13. Очистка после suite: фикстуры seed как после импорта');
 
 t('тестовые пользователи и попытки удалены, seed-состояние восстановлено', function () {
