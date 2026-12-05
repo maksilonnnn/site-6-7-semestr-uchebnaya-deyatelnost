@@ -9,7 +9,7 @@
  * - публикация версии переключает is_current и снимает с публикации прежнюю.
  */
 require_once __DIR__ . '/../../src/bootstrap.php';
-$user = require_role(ROLE_TEACHER);
+$user = require_role(ROLE_TEACHER, ROLE_ADMIN);
 
 $LOCKED_MESSAGE = 'Тест заблокирован после запуска первой попытки и не разблокируется. Исправить вопрос или опечатку можно только в новой версии теста';
 
@@ -198,4 +198,4 @@ page('teacher/test_edit.php', [
     'user' => $user, 'test' => $test, 'questions' => $questions, 'errors' => $errors,
     'old' => $old, 'lessons' => $lessons, 'familyVersions' => $familyVersions,
     'LOCKED_MESSAGE' => $LOCKED_MESSAGE, 'canEdit' => $canEdit,
-], ['title' => $test ? 'Тест: ' . $test['title'] : 'Новый тест', 'active' => 't-tests', 'user' => $user]);
+], ['title' => $test ? 'Тест: ' . $test['title'] : 'Новый тест', 'active' => $user['role_code'] === ROLE_ADMIN ? 'a-materials' : 't-tests', 'user' => $user]);
