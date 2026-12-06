@@ -59,6 +59,16 @@ if ($notifEnabled) {
                 </div>
             </div>
         </div>
+        <div class="modal" id="confirm-modal" data-modal role="dialog" aria-modal="true" aria-labelledby="confirm-modal-title">
+            <div class="modal-card">
+                <h3 id="confirm-modal-title">Подтвердите действие</h3>
+                <p class="modal-text" id="confirm-modal-text"></p>
+                <div class="modal-actions">
+                    <button type="button" class="btn btn-ghost" data-modal-close>Отмена</button>
+                    <button type="button" class="btn btn-danger" id="confirm-modal-ok">Подтвердить</button>
+                </div>
+            </div>
+        </div>
     <?php endif; ?>
     <script src="<?= e(asset('js/app.js')) ?>"></script>
     <?php if ($notifEnabled): ?>
