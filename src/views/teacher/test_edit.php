@@ -7,7 +7,7 @@
 
 <?php if (!$test): ?>
     <div class="card" style="max-width:640px">
-        <p style="color:var(--text-muted)">Шаг 1 из 3: создайте тест, затем добавьте 5–7 вопросов (для контрольного — 20) и опубликуйте.</p>
+        <p style="color:var(--text-muted)">Шаг 1 из 3: создайте тест, затем добавьте вопросы и опубликуйте.</p>
         <form method="post">
             <?= csrf_field() ?>
             <input type="hidden" name="action" value="save_test">

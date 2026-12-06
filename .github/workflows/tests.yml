@@ -77,7 +77,7 @@ jobs:
           sleep 2
           curl -s -o /dev/null -w 'smoke index.php: %{http_code}\n' http://127.0.0.1:8080/index.php
 
-      - name: Тесты — unit + интеграционные + HTTP (88)
+      - name: Тесты — unit + интеграционные + HTTP (93)
         run: php tests/run-tests.php --http=http://127.0.0.1:8080
 
       - name: Диагностика при провале
