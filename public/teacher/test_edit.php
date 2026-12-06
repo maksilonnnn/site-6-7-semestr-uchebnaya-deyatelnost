@@ -146,7 +146,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 [$topicId, $lessonId, $nextVersion, $title, $description ?: null, (int) $user['id'], now()]
             );
             $id = (int) db()->lastInsertId();
-            flash_add('success', 'Тест создан: добавьте 5–7 вопросов');
+            flash_add('success', 'Тест создан: добавьте вопросы');
             redirect('teacher/test_edit.php?id=' . $id);
         }
         $old = ['title' => $title, 'description' => $description, 'lesson_id' => (int) ($_POST['lesson_id'] ?? 0) ?: '', 'kind' => 'self_control'];
@@ -192,17 +192,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
         $errors['question'] = $res;
     } elseif ($action === 'publish' && $test) {
-        $qCount = (int) db_val('SELECT COUNT(*) FROM questions WHERE test_id = ?', [(int) $test['id']]);
-        $need = $test['kind'] === 'control' ? 20 : null;
-        if ($qCount < 5 || ($need === null && $qCount > 7) || ($need !== null && $qCount !== $need)) {
-            $errors['question'] = $need === null
-                ? "Для публикации нужно 5–7 вопросов, сейчас: $qCount"
-                : "Контрольный тест должен содержать ровно 20 вопросов, сейчас: $qCount";
-        } else {
-            [$ok, $res] = test_publish_version((int) $test['id']);
-            flash_add($ok ? 'success' : 'error', $ok ? 'Тест опубликован: ученики видят эту версию' : (string) $res);
-            redirect('teacher/test_edit.php?id=' . $test['id']);
-        }
+        // R9: количество вопросов больше не ограничено — тест может содержать
+        // любое количество вопросов (и самоконтроль, и контрольный).
+        [$ok, $res] = test_publish_version((int) $test['id']);
+        flash_add($ok ? 'success' : 'error', $ok ? 'Тест опубликован: ученики видят эту версию' : (string) $res);
+        redirect('teacher/test_edit.php?id=' . $test['id']);
     }
 }
 

@@ -15,7 +15,7 @@
 <h2>Что внутри</h2>
 <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:16px;margin:16px 0 24px">
     <div class="card"><h3>Теория по главе 2</h3><p style="color:var(--text-muted);font-size:14px">6 уроков по учебнику Босовой: от архитектуры компьютера до файловых систем.</p></div>
-    <div class="card"><h3>Тесты самоконтроля</h3><p style="color:var(--text-muted);font-size:14px">5–7 вопросов к каждому уроку с разбором ответов и повторным прохождением.</p></div>
+    <div class="card"><h3>Тесты самоконтроля</h3><p style="color:var(--text-muted);font-size:14px">Вопросы к каждому уроку с разбором ответов и повторным прохождением.</p></div>
     <div class="card"><h3>Журнал и прогресс</h3><p style="color:var(--text-muted);font-size:14px">Оценки выставляет преподаватель; прогресс уроков всегда под рукой.</p></div>
 </div>
 
