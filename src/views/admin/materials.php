@@ -43,11 +43,17 @@
                 <td>
                     <?php if ($t['is_published']): ?><span class="badge badge-success">Опубликован</span>
                     <?php else: ?><span class="badge badge-muted">Черновик</span><?php endif; ?>
-                    <?php if ($t['locked_at']): ?><span class="badge">Вопросы зафиксированы</span><?php endif; ?>
                 </td>
                 <td style="white-space:nowrap">
                     <a class="btn btn-ghost btn-sm" href="<?= e(url('teacher/test_edit.php?id=' . $t['id'])) ?>">Открыть</a>
                     <a class="btn btn-ghost btn-sm" href="<?= e(url('teacher/results.php?test_id=' . $t['id'])) ?>">Результаты</a>
+                    <form method="post" style="display:inline" action="<?= e(url('teacher/tests.php')) ?>"
+                          data-confirm="Удалить тест «<?= e($t['title']) ?>»? Он исчезнет из списков и у учеников; история попыток и оценок сохранится.">
+                        <?= csrf_field() ?>
+                        <input type="hidden" name="action" value="delete_test">
+                        <input type="hidden" name="test_id" value="<?= (int) $t['id'] ?>">
+                        <button class="btn btn-danger btn-sm">Удалить</button>
+                    </form>
                 </td>
             </tr>
         <?php endforeach; ?>

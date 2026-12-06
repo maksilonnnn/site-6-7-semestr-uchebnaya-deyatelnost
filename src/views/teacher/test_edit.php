@@ -37,7 +37,6 @@
 <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-bottom:12px">
     <?php if ($test['is_published']): ?><span class="badge badge-success">Опубликован</span>
     <?php else: ?><span class="badge badge-muted">Черновик</span><?php endif; ?>
-    <?php if ($test['locked_at']): ?><span class="badge">Вопросы зафиксированы</span><?php endif; ?>
     <span class="badge">Версия <?= (int) $test['version'] ?></span>
     <span class="badge">Вопросов: <?= count($questions) ?></span>
 </div>
@@ -55,7 +54,6 @@
                     <?php if ($v['is_current'] && $v['is_published']): ?><span class="badge badge-success">Актуальная</span>
                     <?php elseif ($v['is_published']): ?><span class="badge">Снята с публикации</span>
                     <?php else: ?><span class="badge badge-muted">Черновик</span><?php endif; ?>
-                    <?php if ($v['locked_at']): ?><span class="badge">Зафиксирована</span><?php endif; ?>
                 </td>
                 <td><?= (int) $v['attempts_count'] ?></td>
                 <td><?= e(fmt_date($v['created_at'])) ?></td>
