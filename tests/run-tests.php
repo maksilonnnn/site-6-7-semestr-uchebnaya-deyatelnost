@@ -1587,16 +1587,16 @@ t('R2: «Вопросы зафиксированы» вместо «Заблок
     assert_contains($page, 'остаётся доступным', 'сообщение объясняет, что ученикам тест доступен');
     assert_not_contains($page, 'Заблокирован', 'старой пугающей формулировки нет');
 
-    // Список тестов: статус публикации показан, «зафиксирован» — нейтральным бейджем
+    // Список тестов: бейджа «Вопросы зафиксированы» больше нет (R6), статус публикации остался
     [, $list] = $c->request('GET', $GLOBALS['__BASE'] . '/teacher/tests.php');
     assert_not_contains($list, 'Заблокирован');
-    assert_contains($list, 'Вопросы зафиксированы');
+    assert_not_contains($list, 'Вопросы зафиксированы', 'бейдж снят из списка (R6)');
 
     // «Все материалы» админа
     $adm = admin_client();
     [, $mat] = $adm->request('GET', $GLOBALS['__BASE'] . '/admin/materials.php');
     assert_not_contains($mat, 'Заблокирован');
-    assert_contains($mat, 'Вопросы зафиксированы');
+    assert_not_contains($mat, 'Вопросы зафиксированы', 'бейдж снят из материалов админа (R6)');
 });
 
 t('R3: админ открывает разделы преподавателя и чужие попытки без 403', function () {
@@ -1670,6 +1670,91 @@ t('R5: панель скрывается после сохранения, зел
     assert_same(200, $st);
     assert_contains($css, '.grade-actions[hidden]', 'селектор hidden починен');
     assert_not_contains($css, 'grade-actionsidden', 'битой опечатки больше нет');
+});
+
+t('R6: удаление теста — автор мягко удаляет семейство, чужой преподаватель и без CSRF — нет', function () {
+    // Чистим возможные остатки прошлого прогона в порядке FK.
+    cleanup('DELETE FROM grades WHERE test_id IN (9994, 9995)');
+    cleanup('DELETE FROM test_attempts WHERE test_id IN (9994, 9995)');
+    cleanup('DELETE FROM questions WHERE test_id IN (9994, 9995)');
+    cleanup('DELETE FROM tests WHERE id = 9995');
+    cleanup('DELETE FROM tests WHERE id = 9994');
+    cleanup("INSERT INTO tests (id, topic_id, lesson_id, kind, version, family_id, is_current, title, description, created_by, is_published, created_at)
+             VALUES (9994, 1, 2, 'self_control', 10, NULL, 0, 'Временный тест удаления', NULL, 2, 1, NOW())");
+    cleanup("INSERT INTO tests (id, topic_id, lesson_id, kind, version, family_id, is_current, title, description, created_by, is_published, created_at)
+             VALUES (9995, 1, 2, 'self_control', 11, 9994, 0, 'Временный тест удаления', NULL, 2, 1, NOW())");
+    // история, которая должна пережить удаление
+    cleanup("INSERT INTO test_attempts (student_id, test_id, status, score, max_score, started_at, finished_at, created_at)
+             VALUES (4, 9995, 'finished', 2, 2, NOW(), NOW(), NOW())");
+    cleanup("INSERT INTO grades (student_id, test_id, scope, teacher_id, value, graded_at, created_at)
+             VALUES (4, 9994, 'test', 2, 5, NOW(), NOW())");
+
+    $attemptsBefore = (int) db_val('SELECT COUNT(*) FROM test_attempts WHERE test_id IN (9994, 9995)');
+    $gradesBefore = (int) db_val('SELECT COUNT(*) FROM grades WHERE test_id = 9994');
+
+    // Чужой преподаватель не может удалить (автор — user 2, логинимся teacher2@opora.local)
+    $c = new TestHttpClient();
+    [, $lp] = $c->request('GET', $GLOBALS['__BASE'] . '/login.php');
+    $c->request('POST', $GLOBALS['__BASE'] . '/login.php', ['body' => ['email' => 'teacher2@opora.local', 'password' => 'Teacher123!', 'csrf_token' => $c->csrfFrom($lp)]]);
+    [, $page] = $c->request('GET', $GLOBALS['__BASE'] . '/teacher/tests.php');
+    [$st] = $c->request('POST', $GLOBALS['__BASE'] . '/teacher/tests.php', ['body' => [
+        'action' => 'delete_test', 'test_id' => 9995, 'csrf_token' => $c->csrfFrom($page),
+    ]]);
+    assert_same(403, $st, 'чужой учитель не может удалить тест');
+    assert_same(null, db_val('SELECT deleted_at FROM tests WHERE id = 9994'));
+
+    // Автор без CSRF отклоняется
+    $a = new TestHttpClient();
+    [, $alp] = $a->request('GET', $GLOBALS['__BASE'] . '/login.php');
+    $a->request('POST', $GLOBALS['__BASE'] . '/login.php', ['body' => ['email' => 'teacher@opora.local', 'password' => 'Teacher123!', 'csrf_token' => $a->csrfFrom($alp)]]);
+    [$st] = $a->request('POST', $GLOBALS['__BASE'] . '/teacher/tests.php', ['body' => [
+        'action' => 'delete_test', 'test_id' => 9995,
+    ]]);
+    assert_same(403, $st, 'без CSRF удаление отклоняется');
+
+    // Автор (id 2) удаляет — передаём ВЕРСИЮ (9995): семейство удалится целиком
+    [$st] = $a->request('POST', $GLOBALS['__BASE'] . '/teacher/tests.php', ['body' => [
+        'action' => 'delete_test', 'test_id' => 9995, 'csrf_token' => $a->csrfFrom($alp),
+    ]]);
+    assert_same(302, $st, 'автор удаляет семейство (PRG-редирект)');
+    assert_true(db_val('SELECT deleted_at FROM tests WHERE id = 9994') !== null, 'корень удалён мягко');
+    assert_true(db_val('SELECT deleted_at FROM tests WHERE id = 9995') !== null, 'версия 2 удалена мягко');
+    assert_same((int) db_val('SELECT COUNT(*) FROM test_attempts WHERE test_id IN (9994, 9995)'), $attemptsBefore, 'попытки сохранены');
+    assert_same((int) db_val('SELECT COUNT(*) FROM grades WHERE test_id = 9994'), $gradesBefore, 'оценки сохранены');
+
+    // Восстановим и удалил админ
+    cleanup('UPDATE tests SET deleted_at = NULL WHERE id IN (9994, 9995)');
+    $adm = admin_client();
+    [$st] = $adm->request('POST', $GLOBALS['__BASE'] . '/teacher/tests.php', ['body' => [
+        'action' => 'delete_test', 'test_id' => 9994, 'csrf_token' => $adm->csrfFrom($adm->lastPage),
+    ]]);
+    assert_same(302, $st, 'админ удаляет любой тест');
+    assert_true(db_val('SELECT deleted_at FROM tests WHERE id = 9994') !== null);
+
+    cleanup('DELETE FROM grades WHERE test_id IN (9994, 9995)');
+    cleanup('DELETE FROM test_attempts WHERE test_id IN (9994, 9995)');
+    cleanup('DELETE FROM questions WHERE test_id IN (9994, 9995)');
+    cleanup('DELETE FROM tests WHERE id = 9995');
+    cleanup('DELETE FROM tests WHERE id = 9994');
+});
+
+t('R6: удалённый тест исчезает из списков и редактора, история в БД сохранена', function () {
+    // используем seed-семейство 2/3 (v1+v2), удаляет админ, затем восстанавливаем
+    $adm = admin_client();
+    [$st] = $adm->request('POST', $GLOBALS['__BASE'] . '/teacher/tests.php', ['body' => [
+        'action' => 'delete_test', 'test_id' => 2, 'csrf_token' => $adm->csrfFrom($adm->lastPage),
+    ]]);
+    assert_same(302, $st);
+
+    $adm->request('GET', $GLOBALS['__BASE'] . '/admin/materials.php'); // первый GET гасит flash
+    [, $mat] = $adm->request('GET', $GLOBALS['__BASE'] . '/admin/materials.php');
+    assert_not_contains($mat, 'Тест по уроку 2: Системное ПО и драйверы', 'удалённое семейство исчезло из материалов');
+    [$st] = $adm->request('GET', $GLOBALS['__BASE'] . '/teacher/test_edit.php?id=2');
+    assert_same(404, $st, 'редактор удалённого теста отдаёт 404');
+
+    // восстановить seed
+    cleanup('UPDATE tests SET deleted_at = NULL, is_published = 1 WHERE id = 3');
+    cleanup('UPDATE tests SET deleted_at = NULL, is_published = 0 WHERE id = 2');
 });
 
 // ============================================================================
