@@ -20,9 +20,13 @@
                 <select name="lesson_id" required>
                     <option value="">— выберите урок —</option>
                     <?php foreach ($lessons as $l): ?>
-                        <option value="<?= (int) $l['id'] ?>"><?= (int) $l['sort_order'] ?>. <?= e($l['title']) ?></option>
+                        <option value="<?= (int) $l['id'] ?>" <?= (string) $old['lesson_id'] === (string) $l['id'] ? 'selected' : '' ?>><?= (int) $l['sort_order'] ?>. <?= e($l['title']) ?></option>
                     <?php endforeach; ?>
-                </select></div>
+                </select>
+                <?php if ($errors['lesson_id'] ?? null): ?>
+                    <div class="field-error"><?= e($errors['lesson_id']) ?></div>
+                <?php endif; ?>
+            </div>
             <button class="btn btn-primary">Создать тест</button>
         </form>
     </div>
