@@ -1954,6 +1954,53 @@ t('R7: подтверждение удаления — своя модалка �
 });
 
 
+t('R9: тест публикуется с любым количеством вопросов — без 5–7 и без ровно 20', function () {
+    cleanup('DELETE FROM questions WHERE test_id IN (SELECT id FROM tests WHERE title LIKE "R9 временный тест%")');
+    cleanup('DELETE FROM tests WHERE title LIKE "R9 временный тест%"');
+
+    $c = new TestHttpClient();
+    [, $lp] = $c->request('GET', $GLOBALS['__BASE'] . '/login.php');
+    $c->request('POST', $GLOBALS['__BASE'] . '/login.php', ['body' => [
+        'email' => 'teacher@opora.local', 'password' => 'Teacher123!', 'csrf_token' => $c->csrfFrom($lp),
+    ]]);
+    $csrf = $c->csrfFrom($lp);
+
+    // self_control: меньше 5 и больше 7; control: не 20
+    $cases = [
+        ['self_control', 3, 1, 4],
+        ['self_control', 3, 8, 4],
+        ['control', null, 3, 8],
+    ];
+    foreach ($cases as $i => [$kind, $lessonId, $count, $restoreId]) {
+        if ($kind === 'control') {
+            $version = (int) db_val('SELECT COALESCE(MAX(version), 0) + 1 FROM tests WHERE kind = "control" AND topic_id = 1');
+        } else {
+            $version = (int) db_val('SELECT COALESCE(MAX(version), 0) + 1 FROM tests WHERE kind = "self_control" AND lesson_id = ?', [$lessonId]);
+        }
+        $title = 'R9 временный тест ' . ($i + 1);
+        cleanup(
+            'INSERT INTO tests (topic_id, lesson_id, kind, version, family_id, is_current, title, description, created_by, is_published, created_at)
+             VALUES (1, ?, ?, ?, NULL, 0, ?, NULL, 2, 0, NOW())',
+            [$lessonId, $kind, $version, $title]
+        );
+        $testId = (int) db_val('SELECT id FROM tests WHERE title = ? ORDER BY id DESC LIMIT 1', [$title]);
+        for ($q = 0; $q < $count; $q++) {
+            cleanup('INSERT INTO questions (test_id, question_text, sort_order, created_at) VALUES (?, ?, ?, NOW())',
+                [$testId, 'Вопрос ' . ($q + 1), $q + 1]);
+        }
+
+        [$st] = $c->request('POST', $GLOBALS['__BASE'] . '/teacher/test_edit.php?id=' . $testId, ['body' => [
+            'action' => 'publish', 'csrf_token' => $csrf,
+        ]]);
+        assert_same(302, $st, "$kind: публикация с $count вопросами не блокируется");
+        assert_same(1, (int) db_val('SELECT is_published FROM tests WHERE id = ?', [$testId]), "$kind: тест опубликован ($count вопросов)");
+
+        cleanup('DELETE FROM questions WHERE test_id = ?', [$testId]);
+        cleanup('DELETE FROM tests WHERE id = ?', [$testId]);
+        cleanup('UPDATE tests SET is_current = 1, is_published = 1 WHERE id = ?', [$restoreId]);
+    }
+});
+
 // ============================================================================
 section('13. Очистка после suite: фикстуры seed как после импорта');
 
