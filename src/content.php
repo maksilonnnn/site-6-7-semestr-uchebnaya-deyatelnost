@@ -174,10 +174,20 @@ function test_create_new_version(int $testId, int $userId): array
     $pdo->beginTransaction();
     try {
         $familyRoot = (int) ($src['family_id'] ?: $src['id']);
-        $nextVersion = (int) db_val(
-            'SELECT COALESCE(MAX(version), 0) + 1 FROM tests WHERE id = ? OR family_id = ?',
-            [$familyRoot, $familyRoot]
-        );
+        // R7: версия уникальна для урока+типа (uq_tests_lesson_kind_version),
+        // а для контрольного — для темы (uq_tests_control_topic_version), ГЛОБАЛЬНО,
+        // не только внутри семейства. Удалённые строки ключ тоже занимают.
+        if ((string) $src['kind'] === 'control') {
+            $nextVersion = (int) db_val(
+                'SELECT COALESCE(MAX(version), 0) + 1 FROM tests WHERE kind = "control" AND topic_id = ?',
+                [(int) $src['topic_id']]
+            );
+        } else {
+            $nextVersion = (int) db_val(
+                'SELECT COALESCE(MAX(version), 0) + 1 FROM tests WHERE kind = "self_control" AND lesson_id = ?',
+                [(int) $src['lesson_id']]
+            );
+        }
         dbq(
             'INSERT INTO tests (topic_id, lesson_id, kind, version, family_id, is_current, title, description,
                                 created_by, is_published, time_limit_minutes, max_attempts, locked_at, created_at)

@@ -23,7 +23,7 @@
                             <a class="btn btn-ghost btn-sm" href="<?= e(url('lesson.php?id=' . $l['id'])) ?>">Просмотр</a>
                         <?php endif; ?>
                         <?php if (can_edit_material($user, (string) $l['created_by'])): ?>
-                            <form method="post" style="display:inline"
+                            <form method="post" style="display:inline" action="<?= e(url('teacher/lessons.php')) ?>"
                                   data-confirm="Удалить урок «<?= e($l['title']) ?>»? Он исчезнет из курса учеников; история попыток и оценок сохранится.">
                                 <?= csrf_field() ?>
                                 <input type="hidden" name="action" value="delete_lesson">
