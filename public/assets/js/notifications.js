@@ -23,9 +23,13 @@
     }
 
     function esc(s) {
-        var d = document.createElement("div");
-        d.textContent = s == null ? "" : String(s);
-        return d.innerHTML;
+        return String(s == null ? "" : s)
+            .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
+            .replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+    }
+
+    function fmt(msg) {
+        return esc(msg).replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>");
     }
 
     function render(data) {
@@ -43,9 +47,10 @@
         }
         list.innerHTML = data.items.map(function (n) {
             var cls = "notif-item" + (n.is_read == 0 ? " is-unread" : "");
-            return '<a class="' + cls + '" href="' + esc(n.link) + '" data-id="' + n.id + '">' +
+            var href = base + "/" + String(n.link || "").replace(/^\/+/, "");
+            return '<a class="' + cls + '" href="' + esc(href) + '" data-id="' + n.id + '">' +
                 "<strong>" + esc(n.title) + "</strong>" +
-                "<p>" + esc(n.message.replace(/\*\*([^*]+)\*\*/g, "$1")) + "</p>" +
+                "<p>" + fmt(n.message) + "</p>" +
                 '<span class="when">' + esc(n.human_time || "") + "</span></a>";
         }).join("");
     }

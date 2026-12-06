@@ -1,0 +1,89 @@
+name: Tests
+
+# Проверка каждого PR и каждой выгрузки в main (раздел 15 спецификации):
+# Ubuntu + PHP 8.2 + MySQL 8, lint всех файлов, импорт schema.sql + seed.sql,
+# PHP-сервер и полный набор тестов (unit + интеграционные + HTTP).
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    env:
+      TZ: Europe/Moscow
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: PHP 8.2 + расширения
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.2'
+          extensions: pdo_mysql, mysqli, mbstring
+          coverage: none
+
+      - name: Запуск MySQL
+        run: sudo systemctl start mysql
+
+      - name: Часовой пояс MySQL = Europe/Moscow (NOW() согласован с PHP)
+        run: sudo mysql -uroot -proot -e "SET GLOBAL time_zone = '+03:00';"
+
+      - name: 'База данных: схема, seed, пользователь приложения'
+        run: |
+          sudo mysql -uroot -proot -e "CREATE DATABASE IF NOT EXISTS opora CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;"
+          sudo mysql -uroot -proot -e "CREATE USER IF NOT EXISTS 'opora_app'@'127.0.0.1' IDENTIFIED BY 'ci_password';"
+          sudo mysql -uroot -proot -e "CREATE USER IF NOT EXISTS 'opora_app'@'localhost' IDENTIFIED BY 'ci_password';"
+          sudo mysql -uroot -proot -e "GRANT ALL PRIVILEGES ON opora.* TO 'opora_app'@'127.0.0.1';"
+          sudo mysql -uroot -proot -e "GRANT ALL PRIVILEGES ON opora.* TO 'opora_app'@'localhost';"
+          sudo mysql -uroot -proot -e "FLUSH PRIVILEGES;"
+          mysql -u opora_app -pci_password opora < database/schema.sql
+          mysql -u opora_app -pci_password opora < database/seed.sql
+
+      - name: Конфиг приложения (в git не входит — генерируем для CI)
+        run: |
+          cat > src/config.php <<'PHP'
+          <?php
+          return [
+              'db' => [
+                  'host'     => '127.0.0.1',
+                  'port'     => 3306,
+                  'dbname'   => 'opora',
+                  'user'     => 'opora_app',
+                  'password' => 'ci_password',
+                  'charset'  => 'utf8mb4',
+              ],
+              'timezone'     => 'Europe/Moscow',
+              'site_name'    => 'Опора',
+              'storage_path' => dirname(__DIR__) . '/storage',
+          ];
+          PHP
+
+      - name: Линт всех PHP-файлов
+        run: |
+          FAIL=0
+          for f in $(find src public database tests -name '*.php'); do
+            php -l "$f" > /dev/null 2>&1 || { echo "LINT FAIL: $f"; FAIL=1; }
+          done
+          exit $FAIL
+
+      - name: PHP-сервер (встроенный, корень public/)
+        run: |
+          php -S 127.0.0.1:8080 -t public > server.log 2>&1 &
+          sleep 2
+          curl -s -o /dev/null -w 'smoke index.php: %{http_code}\n' http://127.0.0.1:8080/index.php
+
+      - name: Тесты — unit + интеграционные + HTTP (78)
+        run: php tests/run-tests.php --http=http://127.0.0.1:8080
+
+      - name: Диагностика при провале
+        if: failure()
+        run: |
+          echo '--- server.log ---'
+          tail -40 server.log || true
+          echo '--- storage/logs ---'
+          tail -40 storage/logs/*.log 2>/dev/null || true

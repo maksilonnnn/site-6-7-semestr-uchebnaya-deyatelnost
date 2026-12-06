@@ -1,7 +1,7 @@
 <?php
 /**
  * Настройки системы (таблица settings, раздел 8.2):
- * academic_year, site_name, registration_open, notifications_enabled.
+ * academic_year, registration_open, notifications_enabled.
  */
 
 /** Доступ к кэшу по ссылке — чтобы settings_clear_cache() мог его сбросить. */
@@ -21,7 +21,6 @@ function settings(): array
         }
         $cache += [
             'academic_year'         => date('Y') . '/' . (date('Y') + 1),
-            'site_name'             => config()['site_name'] ?? 'Опора',
             'registration_open'     => '1',
             'notifications_enabled' => '0', // в P0 модуль выключен (раздел 8.2)
         ];

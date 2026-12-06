@@ -9,9 +9,9 @@ require_once __DIR__ . '/../../src/bootstrap.php';
 $user = require_role(ROLE_STUDENT);
 csrf_check();
 
-$body = json_decode(file_get_contents('php://input') ?: '{}', true) ?? [];
+$body = json_body();
 $attemptId = (int) ($body['attempt_id'] ?? 0);
-$answers = $body['answers'] ?? [];
+$answers = is_array($body['answers'] ?? null) ? $body['answers'] : [];
 
 $attempt = db_row('SELECT * FROM test_attempts WHERE id = ?', [$attemptId]);
 if (!$attempt || (int) $attempt['student_id'] !== (int) $user['id']) {
@@ -21,8 +21,9 @@ if ($attempt['status'] !== 'in_progress') {
     json_out(['ok' => false, 'error' => 'Попытка уже завершена'], 409); // раздел 11.6/11.8
 }
 
-// Просрочка до приёма ответов: expired по сохранённым, новые ответы не принимаются (11.6)
-if ($attempt['deadline_at'] && strtotime($attempt['deadline_at']) <= time()) {
+// Просрочка до приёма ответов: expired по сохранённым, новые ответы не принимаются (11.6).
+// Допуск ATTEMPT_GRACE_SECONDS сглаживает задержку сети и часов клиента.
+if ($attempt['deadline_at'] && strtotime($attempt['deadline_at']) + ATTEMPT_GRACE_SECONDS < time()) {
     attempt_finish($attempt, 'expired');
     json_out(['ok' => false, 'error' => 'Время вышло: попытка завершена по сохранённым ответам', 'expired' => true], 409);
 }

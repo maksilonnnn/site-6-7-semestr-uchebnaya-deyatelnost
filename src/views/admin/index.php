@@ -28,7 +28,7 @@
     <h2 style="color:#fff;font-size:20px">Полный доступ к платформе</h2>
     <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:14px;margin-top:14px">
         <div><div class="badge">01</div><div style="font-weight:600;margin-top:6px">Учебные материалы</div><div style="font-size:13px;color:rgba(255,255,255,.7)">Все уроки, тесты и вопросы</div></div>
-        <div><div class="badge">02</div><div style="font-weight:600;margin-top:6px">Классы и оценки</div><div style="font-size:13px;color:rgba(255,255,255,.7)">Журнал, встречи и результаты</div></div>
+        <div><div class="badge">02</div><div style="font-weight:600;margin-top:6px">Классы и оценки</div><div style="font-size:13px;color:rgba(255,255,255,.7)">Журнал и результаты</div></div>
         <div><div class="badge">03</div><div style="font-weight:600;margin-top:6px">Пользователи</div><div style="font-size:13px;color:rgba(255,255,255,.7)">Роли, редактирование и блокировка</div></div>
     </div>
 </div>

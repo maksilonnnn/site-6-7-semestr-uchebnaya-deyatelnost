@@ -6,14 +6,16 @@
             <span>Урок <?= (int) $lesson['sort_order'] ?> из <?= (int) $total ?></span>
             <span><?= (int) $lesson['estimated_minutes'] ?> минут</span>
             <span><?= e($lesson['author_name']) ?></span>
-            <?php if ($progress): ?>
+            <?php if ($preview): ?>
+                <span class="badge">Просмотр</span>
+            <?php elseif ($progress): ?>
                 <span class="badge <?= $progress['status'] === 'completed' ? 'badge-success' : '' ?>"><?= $progress['status'] === 'completed' ? 'Пройден' : 'В процессе' ?></span>
             <?php else: ?>
                 <span class="badge badge-muted">Не начат</span>
             <?php endif; ?>
         </div>
 
-        <?php if (!$progress): ?>
+        <?php if (!$preview && !$progress): ?>
         <form method="post" style="margin:12px 0" data-loading>
             <?= csrf_field() ?>
             <button type="submit" class="btn btn-dark">▶ Начать урок</button>
@@ -41,7 +43,9 @@
         <section class="card">
             <h3 style="font-size:16px">Компьютер и его ПО</h3>
             <div style="font-size:13px;color:var(--text-muted);margin-bottom:12px"><?= (int) $total ?> уроков · 10 класс</div>
+            <?php if (!$preview): ?>
             <div class="progress-bar" style="margin-bottom:12px"><div style="width:<?= $total ? round(count(array_filter($all, fn($l) => $l['progress_status'] === 'completed')) / $total * 100) : 0 ?>%"></div></div>
+            <?php endif; ?>
             <?php foreach ($all as $l): ?>
                 <div style="display:flex;gap:10px;align-items:center;padding:7px 0;border-bottom:1px solid var(--line);font-size:14px">
                     <?php if ($l['progress_status'] === 'completed'): ?>
@@ -62,8 +66,8 @@
             <div style="font-size:14px;color:var(--text-muted);margin:6px 0">
                 <?= (int) db_val('SELECT COUNT(*) FROM questions WHERE test_id = ?', [$test['id']]) ?> вопросов · один верный ответ
             </div>
-            <div style="font-size:14px;color:var(--text-muted);margin-bottom:12px">Можно проходить повторно. После завершения увидишь разбор ответов.</div>
-            <a class="btn btn-dark" style="width:100%" href="<?= e(url('test.php?id=' . $test['id'])) ?>">Начать самопроверку →</a>
+            <div style="font-size:14px;color:var(--text-muted);margin-bottom:12px"><?= $preview ? 'Просмотр теста без прохождения.' : 'Можно проходить повторно. После завершения увидишь разбор ответов.' ?></div>
+            <a class="btn btn-dark" style="width:100%" href="<?= e(url('test.php?id=' . $test['id'])) ?>"><?= $preview ? 'Открыть тест →' : 'Начать самопроверку →' ?></a>
         </section>
         <?php endif; ?>
     </aside>

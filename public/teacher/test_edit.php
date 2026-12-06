@@ -9,7 +9,7 @@
  * - публикация версии переключает is_current и снимает с публикации прежнюю.
  */
 require_once __DIR__ . '/../../src/bootstrap.php';
-$user = require_role(ROLE_TEACHER);
+$user = require_role(ROLE_TEACHER, ROLE_ADMIN);
 
 $LOCKED_MESSAGE = 'Тест заблокирован после запуска первой попытки и не разблокируется. Исправить вопрос или опечатку можно только в новой версии теста';
 
@@ -18,9 +18,8 @@ $test = $id ? test_view($id) : null;
 if ($id && !$test) {
     http_404();
 }
-if ($test && !can_edit_material($user, $test['created_by'])) {
-    http_403('Редактировать может только автор теста или администратор.');
-}
+// Чужой тест можно открыть для просмотра, но не редактировать.
+$canEdit = !$test || can_edit_material($user, (string) $test['created_by']);
 
 $errors = [];
 $old = [
@@ -38,6 +37,9 @@ function save_question_from_post(array $test, ?int $questionId): array
     $options = [];
     $correct = null;
     foreach ($_POST['options'] ?? [] as $i => $opt) {
+        if (!is_string($opt)) {
+            continue; // M7: нестроковые элементы options[] пропускаем
+        }
         $optText = trim($opt);
         if ($optText === '') {
             continue;
@@ -95,7 +97,17 @@ function save_question_from_post(array $test, ?int $questionId): array
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     csrf_check();
+    if (!$canEdit) {
+        http_403('Редактировать может только автор теста или администратор.');
+    }
     $action = $_POST['action'] ?? '';
+
+    // Блокировка после первой попытки (FR-TEST-14, правило 29): вопросы можно
+    // менять только в новой версии. new_version и publish остаются доступны.
+    $editActions = ['save_test', 'add_question', 'edit_question', 'delete_question'];
+    if ($test && $test['locked_at'] && in_array($action, $editActions, true)) {
+        http_403($LOCKED_MESSAGE);
+    }
 
     if ($action === 'save_test') {
         $title = trim($_POST['title'] ?? '');
@@ -135,9 +147,26 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $errors['question'] = $res;
     } elseif ($action === 'delete_question' && $test) {
         $qid = (int) ($_POST['question_id'] ?? 0);
-        dbq('DELETE FROM answer_options WHERE question_id = ?', [$qid]);
-        dbq('DELETE FROM questions WHERE id = ? AND test_id = ?', [$qid, (int) $test['id']]);
-        flash_add('success', 'Вопрос удалён');
+        // Вопрос обязательно должен принадлежать текущему тесту (защита от IDOR).
+        $owned = db_val('SELECT id FROM questions WHERE id = ? AND test_id = ?', [$qid, (int) $test['id']]);
+        if (!$owned) {
+            flash_add('error', 'Вопрос не найден в этом тесте');
+            redirect('teacher/test_edit.php?id=' . $test['id']);
+        }
+        $pdo = db();
+        $pdo->beginTransaction();
+        try {
+            dbq('DELETE FROM answer_options WHERE question_id = ?', [$qid]);
+            dbq('DELETE FROM questions WHERE id = ? AND test_id = ?', [$qid, (int) $test['id']]);
+            $pdo->commit();
+            flash_add('success', 'Вопрос удалён');
+        } catch (Throwable $ex) {
+            if ($pdo->inTransaction()) {
+                $pdo->rollBack();
+            }
+            error_log('[opora] delete_question: ' . $ex->getMessage());
+            flash_add('error', 'Не удалось удалить вопрос');
+        }
         redirect('teacher/test_edit.php?id=' . $test['id']);
     } elseif ($action === 'new_version' && $test) {
         [$ok, $res] = test_create_new_version((int) $test['id'], (int) $user['id']);
@@ -168,5 +197,5 @@ $familyVersions = $test ? test_versions((int) $test['id']) : [];
 page('teacher/test_edit.php', [
     'user' => $user, 'test' => $test, 'questions' => $questions, 'errors' => $errors,
     'old' => $old, 'lessons' => $lessons, 'familyVersions' => $familyVersions,
-    'LOCKED_MESSAGE' => $LOCKED_MESSAGE,
-], ['title' => $test ? 'Тест: ' . $test['title'] : 'Новый тест', 'active' => 't-tests', 'user' => $user]);
+    'LOCKED_MESSAGE' => $LOCKED_MESSAGE, 'canEdit' => $canEdit,
+], ['title' => $test ? 'Тест: ' . $test['title'] : 'Новый тест', 'active' => $user['role_code'] === ROLE_ADMIN ? 'a-materials' : 't-tests', 'user' => $user]);

@@ -9,7 +9,7 @@ function e(mixed $value): string
     return htmlspecialchars((string) $value, ENT_QUOTES, 'UTF-8');
 }
 
-/** Базовый URL до корня public/ — работает и под Apache (/opora/public/...), и у php -S (/). */
+/** Базовый URL до корня public/ без завершающего слэша — работает и под Apache (/opora/public/...), и у php -S (/). */
 function base_url(): string
 {
     static $base = null;
@@ -18,7 +18,7 @@ function base_url(): string
     }
     $script = $_SERVER['SCRIPT_NAME'] ?? '';
     $pos = strpos($script, '/public/');
-    $base = ($pos !== false) ? substr($script, 0, $pos + 8) : '';
+    $base = ($pos !== false) ? substr($script, 0, $pos + 7) : '';
     return $base;
 }
 
@@ -28,10 +28,13 @@ function url(string $path = ''): string
     return base_url() . '/' . ltrim($path, '/');
 }
 
-/** Ссылка на ассет: asset('css/app.css'). */
+/** Ссылка на ассет: asset('css/app.css'); ?v= — версия файла против кэша браузера. */
 function asset(string $path): string
 {
-    return url('assets/' . ltrim($path, '/'));
+    $rel = ltrim($path, '/');
+    $file = dirname(__DIR__) . '/public/assets/' . $rel;
+    $v = is_file($file) ? filemtime($file) : 0;
+    return url('assets/' . $rel) . '?v=' . $v;
 }
 
 /** Формат даты: 24.09.2026 (раздел 7.10). */
@@ -100,10 +103,17 @@ function json_out(array $data, int $status = 200): never
     exit;
 }
 
+/** Тело JSON-запроса как массив; пустой массив, если это не JSON-объект/массив. */
+function json_body(): array
+{
+    $data = json_decode(file_get_contents('php://input') ?: '', true);
+    return is_array($data) ? $data : [];
+}
+
 /** Редирект (для POST-Redirect-GET). */
 function redirect(string $path): never
 {
-    header('Location: ' . (str_starts_with($path, 'http') ? $path : url($path)));
+    header('Location: ' . (preg_match('~^https?://~i', $path) ? $path : url($path)));
     exit;
 }
 
@@ -209,14 +219,39 @@ function generate_invite_code(): string
     return $code;
 }
 
-/** Ссылка встречи: https:// и до 2048 символов (раздел 10.5). */
-function valid_meeting_link(string $value): bool
+/** Уникальный код класса: генерируется, пока не окажется свободным. */
+function generate_unique_invite_code(?int $exceptClassId = null): string
 {
-    return strlen($value) <= 2048 && str_starts_with($value, 'https://');
+    do {
+        $code = generate_invite_code();
+        $busy = db_val(
+            'SELECT id FROM classes WHERE invite_code = ?'
+                . ($exceptClassId ? ' AND id != ' . (int) $exceptClassId : ''),
+            [$code]
+        );
+    } while ($busy);
+    return $code;
 }
 
 /** Учебный год формата 2026/2027. */
 function valid_academic_year(string $value): bool
 {
     return (bool) preg_match('/^(20\d{2})\/(20\d{2})$/', $value, $m) && ((int) $m[2]) === ((int) $m[1]) + 1;
+}
+
+/** Русское склонение по числу: 1 урок, 2 урока, 5 уроков. */
+function plural_ru(int $n, string $one, string $few, string $many): string
+{
+    $abs = abs($n) % 100;
+    $last = $abs % 10;
+    if ($abs > 10 && $abs < 20) {
+        return $many;
+    }
+    if ($last === 1) {
+        return $one;
+    }
+    if ($last >= 2 && $last <= 4) {
+        return $few;
+    }
+    return $many;
 }

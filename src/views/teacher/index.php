@@ -51,7 +51,6 @@
         <div style="display:grid;gap:10px;margin-top:10px">
             <a class="btn btn-primary" href="<?= e(url('teacher/lesson_edit.php')) ?>">+ Создать урок</a>
             <a class="btn btn-dark" href="<?= e(url('teacher/test_edit.php')) ?>">+ Создать тест</a>
-            <a class="btn btn-ghost" href="<?= e(url('teacher/meetings.php')) ?>">Назначить встречу</a>
         </div>
     </div>
 </div>

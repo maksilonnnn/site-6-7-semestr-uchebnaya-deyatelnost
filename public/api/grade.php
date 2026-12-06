@@ -5,7 +5,7 @@ require_once __DIR__ . '/../../src/bootstrap.php';
 $user = require_role(ROLE_TEACHER, ROLE_ADMIN);
 csrf_check();
 
-$body = json_decode(file_get_contents('php://input') ?: '{}', true) ?? [];
+$body = json_body();
 
 // удаление
 if (!empty($body['delete'])) {
@@ -27,5 +27,8 @@ if ($scope === 'test' && !$testId) {
     json_out(['ok' => false, 'error' => 'Не указан тест'], 422);
 }
 
-[$ok, $err] = grade_set($user, $studentId, $scope, $testId, $topicId, $value, trim($body['comment'] ?? ''));
+$comment = $body['comment'] ?? '';
+$comment = is_string($comment) ? trim($comment) : '';
+
+[$ok, $err] = grade_set($user, $studentId, $scope, $testId, $topicId, $value, $comment);
 json_out(['ok' => $ok] + ($ok ? [] : ['error' => $err]), $ok ? 200 : 422);

@@ -7,7 +7,6 @@ $user = $user ?? current_user();
 ?>
 <header class="topbar">
     <div class="topbar-breadcrumb">
-        <span class="crumb-top">Рабочее пространство</span>
         <span class="crumb-current"><?= e($title ?? '') ?></span>
     </div>
     <div class="topbar-right">

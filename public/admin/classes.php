@@ -12,7 +12,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         // FR-CLASS-8: старый код перестаёт действовать
         $classId = (int) ($_POST['class_id'] ?? 0);
         dbq('UPDATE classes SET invite_code = ?, updated_at = ? WHERE id = ?',
-            [generate_invite_code(), now(), $classId]);
+            [generate_unique_invite_code($classId), now(), $classId]);
         flash_add('success', 'Код класса перегенерирован: старый код больше не действует');
         redirect('admin/classes.php');
     } elseif ($action === 'reassign') {

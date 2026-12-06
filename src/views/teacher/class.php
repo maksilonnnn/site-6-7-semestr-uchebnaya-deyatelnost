@@ -9,7 +9,7 @@
         <span class="badge"><?= e($selected['name']) ?></span>
     <?php endif; ?>
 </h1>
-<p style="color:var(--text-muted)">Нажмите на оценку, чтобы изменить или удалить её. Оценка за тест привязана к семейству версий.</p>
+<p style="color:var(--text-muted)">Нажмите на оценку (или на прочерк), чтобы выбрать новую. Изменения вступят в силу только после нажатия «Подтвердить» внизу журнала.</p>
 
 <div class="card">
     <div class="table-wrap">
@@ -37,15 +37,13 @@
                         // grades.test_id хранит корень семейства (первую версию)
                         $gradeId = db_val('SELECT id FROM grades WHERE student_id = ? AND test_id = ?', [(int) $st['id'], (int) $col['id']]);
                     ?>
-                        <td <?php if ($g !== null): ?>
-                                class="grade-cell-wrap" style="cursor:pointer" data-grade-student="<?= (int) $st['id'] ?>"
-                                data-grade-test="<?= (int) $col['id'] ?>" data-grade-value="<?= (int) $g ?>" data-grade-id="<?= (int) $gradeId ?>"
-                            <?php endif; ?>>
+                        <td class="grade-cell-wrap" data-grade-student="<?= (int) $st['id'] ?>"
+                            data-grade-test="<?= (int) $col['id'] ?>" data-grade-value="<?= $g !== null ? (int) $g : '' ?>"
+                            data-grade-id="<?= (int) $gradeId ?>">
                             <?php if ($g !== null): ?>
-                                <button type="button" class="grade-cell g<?= $g <= 2 ? '3' : ($g === 3 ? '3' : ($g === 4 ? '4' : '')) ?>"><?= (int) $g ?></button>
+                                <button type="button" class="grade-cell g<?= $g <= 3 ? '3' : ($g === 4 ? '4' : '') ?>"><?= (int) $g ?></button>
                             <?php else: ?>
-                                <button type="button" class="grade-cell grade-cell-wrap" style="background:var(--bg-page);color:var(--text-muted)"
-                                        data-grade-student="<?= (int) $st['id'] ?>" data-grade-test="<?= (int) $col['id'] ?>">·</button>
+                                <button type="button" class="grade-cell grade-cell-empty">—</button>
                             <?php endif; ?>
                         </td>
                     <?php endforeach; ?>
@@ -56,5 +54,10 @@
         </table>
     </div>
     <div style="font-size:13px;color:var(--text-muted);margin-top:10px">Показаны <?= count($book['rows']) ?> из <?= count($book['rows']) ?> учеников</div>
+    <div class="grade-actions" id="grade-actions" hidden>
+        <span class="grade-actions-info" id="grade-actions-info"></span>
+        <button type="button" class="btn btn-ghost" data-grade-cancel>Отмена</button>
+        <button type="button" class="btn btn-primary" data-grade-confirm>Подтвердить</button>
+    </div>
 </div>
 <script src="<?= e(asset('js/grades.js')) ?>"></script>
