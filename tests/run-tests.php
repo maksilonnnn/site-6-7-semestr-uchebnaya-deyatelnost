@@ -1757,6 +1757,117 @@ t('R6: удалённый тест исчезает из списков и ре�
     cleanup('UPDATE tests SET deleted_at = NULL, is_published = 0 WHERE id = 2');
 });
 
+// R7: создание теста и подтверждение удаления урока
+function r7_cleanup_tests(string $titleLike = 'R7 %'): void
+{
+    cleanup('DELETE FROM answer_options WHERE question_id IN (SELECT id FROM questions WHERE test_id IN (SELECT id FROM tests WHERE title LIKE ?))', [$titleLike]);
+    cleanup('DELETE FROM questions WHERE test_id IN (SELECT id FROM tests WHERE title LIKE ?)', [$titleLike]);
+    cleanup('DELETE FROM tests WHERE title LIKE ?', [$titleLike]);
+}
+
+t('R7: создание теста для урока с существующими/удалёнными тестами — версия MAX+1, не 500', function () {
+    r7_cleanup_tests();
+
+    $c = new TestHttpClient();
+    [, $lp] = $c->request('GET', $GLOBALS['__BASE'] . '/login.php');
+    $c->request('POST', $GLOBALS['__BASE'] . '/login.php', ['body' => ['email' => 'teacher@opora.local', 'password' => 'Teacher123!', 'csrf_token' => $c->csrfFrom($lp)]]);
+    [$st, $page] = $c->request('GET', $GLOBALS['__BASE'] . '/teacher/test_edit.php');
+    assert_same(200, $st);
+    $csrf = $c->csrfFrom($page);
+
+    $before = (int) db_val('SELECT COALESCE(MAX(version), 0) FROM tests WHERE lesson_id = 2 AND kind = "self_control"');
+
+    // 1. урок 2 уже имеет seed v1 и v2 — раньше здесь был duplicate key → 500
+    [$st] = $c->request('POST', $GLOBALS['__BASE'] . '/teacher/test_edit.php', ['body' => [
+        'action' => 'save_test', 'title' => 'R7 Дополнительный тест урока 2', 'description' => '',
+        'lesson_id' => 2, 'csrf_token' => $csrf,
+    ]]);
+    assert_same(302, $st, 'создание теста на занятом уроке не падает');
+
+    $created = db_row('SELECT * FROM tests WHERE title = ? AND created_by = 2 ORDER BY id DESC LIMIT 1', ['R7 Дополнительный тест урока 2']);
+    assert_true($created !== null, 'тест создан');
+    assert_same($before + 1, (int) $created['version'], 'версия MAX+1 по уроку');
+    assert_same(null, $created['family_id'], 'новое семейство');
+    assert_same(0, (int) $created['is_current'], 'черновик не текущий');
+
+    // 2. удаляем (R6) и создаём заново — мягко удалённая строка держит ключ
+    [$st] = $c->request('POST', $GLOBALS['__BASE'] . '/teacher/tests.php', ['body' => [
+        'action' => 'delete_test', 'test_id' => (int) $created['id'], 'csrf_token' => $csrf,
+    ]]);
+    assert_same(302, $st, 'созданный тест удаляется');
+    assert_true(db_val('SELECT deleted_at FROM tests WHERE id = ?', [(int) $created['id']]) !== null);
+
+    [$st] = $c->request('POST', $GLOBALS['__BASE'] . '/teacher/test_edit.php', ['body' => [
+        'action' => 'save_test', 'title' => 'R7 Дополнительный тест урока 2 (2)', 'description' => '',
+        'lesson_id' => 2, 'csrf_token' => $csrf,
+    ]]);
+    assert_same(302, $st, 'повторное создание после удаления не падает');
+    $recreated = db_row('SELECT * FROM tests WHERE title = ? AND created_by = 2 ORDER BY id DESC LIMIT 1', ['R7 Дополнительный тест урока 2 (2)']);
+    assert_same($before + 2, (int) $recreated['version'], 'удалённая строка продолжает занимать версию');
+
+    // 3. без урока — валидация вместо CHECK-нарушения и 500
+    [$st, $page] = $c->request('POST', $GLOBALS['__BASE'] . '/teacher/test_edit.php', ['body' => [
+        'action' => 'save_test', 'title' => 'R7 Без урока', 'description' => '', 'csrf_token' => $csrf,
+    ]]);
+    assert_same(200, $st, 'ошибка валидации возвращает страницу, а не 500');
+    assert_contains($page, 'Выберите урок', 'подсказка о выборе урока');
+
+    r7_cleanup_tests();
+});
+
+t('R7: «Создать новую версию» учитывает версии ДРУГИХ семейств того же урока', function () {
+    r7_cleanup_tests();
+    cleanup('DELETE FROM tests WHERE title = ?', ['R7 черновик-заглушка']);
+
+    // На уроке 2 поднимаем чужое семейство с версией выше seed (1,2) — своё семейство ниже.
+    $draftVersion = (int) db_val('SELECT COALESCE(MAX(version), 0) + 1 FROM tests WHERE lesson_id = 2 AND kind = "self_control"');
+    dbq(
+        "INSERT INTO tests (topic_id, lesson_id, kind, version, family_id, is_current, title, description, created_by, is_published, created_at)
+         VALUES (1, 2, 'self_control', ?, NULL, 0, 'R7 черновик-заглушка', NULL, 2, 0, NOW())",
+        [$draftVersion]
+    );
+    $draftId = (int) db()->lastInsertId();
+
+    // Автор seed-семейства (teacher2) создаёт новую версию теста 3 (family 2).
+    $c = new TestHttpClient();
+    [, $lp] = $c->request('GET', $GLOBALS['__BASE'] . '/login.php');
+    $c->request('POST', $GLOBALS['__BASE'] . '/login.php', ['body' => ['email' => 'teacher2@opora.local', 'password' => 'Teacher123!', 'csrf_token' => $c->csrfFrom($lp)]]);
+    [, $page] = $c->request('GET', $GLOBALS['__BASE'] . '/teacher/test_edit.php?id=3');
+    [$st] = $c->request('POST', $GLOBALS['__BASE'] . '/teacher/test_edit.php?id=3', ['body' => [
+        'action' => 'new_version', 'csrf_token' => $c->csrfFrom($page),
+    ]]);
+    assert_same(302, $st, 'новая версия создана без коллизии');
+
+    $new = db_row('SELECT * FROM tests WHERE family_id = 2 AND id NOT IN (2, 3) ORDER BY id DESC LIMIT 1');
+    assert_true($new !== null, 'новая версия семейства появилась');
+    assert_same($draftVersion + 1, (int) $new['version'], 'версия считается по уроку, а не по семейству');
+
+    cleanup('DELETE FROM answer_options WHERE question_id IN (SELECT id FROM questions WHERE test_id = ?)', [(int) $new['id']]);
+    cleanup('DELETE FROM questions WHERE test_id = ?', [(int) $new['id']]);
+    cleanup('DELETE FROM tests WHERE id = ?', [(int) $new['id']]);
+    cleanup('DELETE FROM tests WHERE id = ?', [$draftId]);
+});
+
+t('R7: подтверждение удаления — своя модалка вместо window.confirm, у форм удаления уроков есть action', function () {
+    $c = new TestHttpClient();
+    [$st, $js] = $c->request('GET', $GLOBALS['__BASE'] . '/assets/js/app.js');
+    assert_same(200, $st);
+    assert_contains($js, 'confirm-modal', 'app.js открывает собственную модалку');
+    assert_contains($js, 'form[data-confirm]', 'подтверждение навешано делегированием');
+    assert_contains($js, 'pendingConfirmForm', 'форма отправляется из модалки');
+    assert_not_contains($js, 'window.confirm', 'системный confirm не используется');
+
+    [, $lp] = $c->request('GET', $GLOBALS['__BASE'] . '/login.php');
+    $c->request('POST', $GLOBALS['__BASE'] . '/login.php', ['body' => ['email' => 'teacher@opora.local', 'password' => 'Teacher123!', 'csrf_token' => $c->csrfFrom($lp)]]);
+    [, $page] = $c->request('GET', $GLOBALS['__BASE'] . '/teacher/lessons.php');
+    assert_contains($page, 'id="confirm-modal"', 'модалка подтверждения есть в каркасе');
+    assert_contains($page, 'name="action" value="delete_lesson"', 'формы удаления урока на месте');
+    preg_match_all('#<form[^>]*action="[^"]*teacher/lessons\.php"[^>]*>#', $page, $m);
+    preg_match_all('#name="action" value="delete_lesson"#', $page, $d);
+    assert_true(count($m[0]) >= count($d[0]), 'у форм удаления урока есть action');
+});
+
+
 // ============================================================================
 section('13. Очистка после suite: фикстуры seed как после импорта');
 
