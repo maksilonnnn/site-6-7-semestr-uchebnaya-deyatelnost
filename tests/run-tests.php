@@ -139,7 +139,11 @@ function fixtures_reset(): void
     cleanup('DELETE FROM grades WHERE student_id = 4 AND topic_id = 1');
     cleanup('UPDATE grades SET value = 5 WHERE student_id = 4 AND test_id = 1');
     cleanup('UPDATE grades SET value = 4 WHERE student_id = 4 AND test_id = 2');
-    cleanup('UPDATE tests SET is_current = 0, is_published = 0 WHERE id = 2');
+    cleanup('UPDATE tests SET is_published = 0 WHERE id = 2');
+    // Снимаем is_current у всех тестов темы/урока: в рабочей БД могут остаться
+    // тесты, удалённые пользователем (deleted_at), но всё ещё текущие.
+    cleanup('UPDATE tests SET is_current = 0 WHERE lesson_id = 2 AND kind = "self_control"');
+    cleanup('UPDATE tests SET is_current = 0 WHERE topic_id = 1 AND kind = "control"');
     cleanup('UPDATE tests SET is_current = 1, is_published = 1 WHERE id = 3');
     cleanup('UPDATE tests SET is_current = 1 WHERE id = 8');
     cleanup('UPDATE tests SET locked_at = DATE_SUB(NOW(), INTERVAL 6 DAY) WHERE id = 2');
@@ -438,6 +442,22 @@ t('права: преподаватель не может ставить оце�
     assert_not_same(true, $ok);
     assert_contains($err, 'не из вашего класса');
 });
+
+t('права: админ ставит, меняет и удаляет оценку в любом классе (FR-GRADE-9, R8)', function () {
+    $admin = db_row('SELECT u.*, r.code AS role_code FROM users u JOIN roles r ON r.id = u.role_id WHERE u.id = 1');
+    // Смирнов (id 4) — класс 10 А, не «класс админа»; админ имеет право на любой класс
+    [$ok, $err] = grade_set($admin, 4, 'test', 1, null, 3, 'Правка администратором');
+    assert_same(true, $ok, $err ?? '');
+    assert_same(3, (int) db_val('SELECT value FROM grades WHERE student_id = 4 AND test_id = 1'));
+    $gid = (int) db_val('SELECT id FROM grades WHERE student_id = 4 AND test_id = 1');
+    [$ok, $err] = grade_delete($admin, $gid);
+    assert_same(true, $ok, $err ?? '');
+    assert_same(0, (int) db_val('SELECT COUNT(*) FROM grades WHERE student_id = 4 AND test_id = 1'));
+    // восстановление фикстуры: 5
+    [$ok, $err] = grade_set($admin, 4, 'test', 1, null, 5, '');
+    assert_same(true, $ok, $err ?? '');
+    cleanup('DELETE FROM notifications WHERE user_id = 4 AND type IN ("grade_added","grade_changed","grade_deleted") AND entity_id = 1');
+});
 // ============================================================================
 section('7. Интеграция: тесты и попытки (15.2, FR-TEST-*)');
 
@@ -543,10 +563,13 @@ t('повторное прохождение самоконтроля уведо
 });
 
 t('новая версия: копия вопросов, черновик, публикация переключает is_current (FR-TEST-16)', function () {
+    // R7: версия уникальна глобально по уроку+типу, а не по семейству; в рабочей БД
+    // могут быть мягко удалённые тесты этого урока, занимающие номера версий.
+    $expectedVersion = (int) db_val('SELECT COALESCE(MAX(version), 0) + 1 FROM tests WHERE lesson_id = 2 AND kind = "self_control"');
     [$ok, $v3] = test_create_new_version(3, 3);
     assert_same(true, $ok);
     $v3row = db_row('SELECT * FROM tests WHERE id = ?', [$v3]);
-    assert_same(3, (int) $v3row['version'], 'version = max + 1');
+    assert_same($expectedVersion, (int) $v3row['version'], 'version = max + 1');
     assert_same(2, (int) $v3row['family_id'], 'family_id = корню семейства');
     assert_same(0, (int) $v3row['is_published'], 'новая версия — черновик');
     assert_same(0, (int) $v3row['is_current']);
@@ -948,6 +971,69 @@ function admin_client(): TestHttpClient
     $c->lastPage = $lp;
     return $c;
 }
+
+t('админ: журнал любого класса редактируемый, тема выбирается (FR-ADMIN-6, R8)', function () {
+    $c = admin_client();
+    [, $page] = $c->request('GET', $GLOBALS['__BASE'] . '/admin/grades.php');
+    assert_contains($page, 'grade-cell-wrap', 'клетки редактируемые');
+    assert_contains($page, 'data-grade-id="', 'id оценки в разметке — нужно для удаления');
+    assert_contains($page, 'id="grade-actions"', 'панель Подтвердить/Отмена');
+    assert_contains($page, 'js/grades.js', 'скрипт журнала подключён');
+    assert_contains($page, 'Смирнов Алексей');
+    // любой класс — без 403
+    [$st] = $c->request('GET', $GLOBALS['__BASE'] . '/admin/grades.php?class_id=2');
+    assert_same(200, $st, 'журнал класса 10 Б доступен админу');
+    // несуществующая тема — откат к первой, не 500
+    [$st] = $c->request('GET', $GLOBALS['__BASE'] . '/admin/grades.php?topic_id=999999');
+    assert_same(200, $st, 'несуществующая тема не ломает страницу');
+    // преподавателю чужой вход в журнал админа запрещён
+    $t = new TestHttpClient();
+    [, $lp] = $t->request('GET', $GLOBALS['__BASE'] . '/login.php');
+    $t->request('POST', $GLOBALS['__BASE'] . '/login.php', ['body' => ['email' => 'teacher@opora.local', 'password' => 'Teacher123!', 'csrf_token' => $t->csrfFrom($lp)]]);
+    [$st] = $t->request('GET', $GLOBALS['__BASE'] . '/admin/grades.php');
+    assert_same(403, $st, 'журнал админа доступен только админу');
+});
+
+t('админ: смена, добавление и удаление оценки через API (FR-GRADE-9, R8)', function () {
+    $c = admin_client();
+    // смена: Смирнов, тест 1 — 5 → 3
+    [$st, $raw] = $c->request('POST', $GLOBALS['__BASE'] . '/api/grade.php',
+        ['json' => ['student_id' => 4, 'scope' => 'test', 'test_id' => 1, 'value' => 3],
+         'headers' => ['X-CSRF-Token' => $c->csrfFrom($c->lastPage)]]);
+    $res = json_decode($raw, true);
+    assert_same(true, $res['ok'], $raw);
+    assert_same(3, (int) db_val('SELECT value FROM grades WHERE student_id = 4 AND test_id = 1'), 'оценка изменена админом');
+    // добавление: ученик 8, тест 2 — оценки нет в seed
+    [$st, $raw] = $c->request('POST', $GLOBALS['__BASE'] . '/api/grade.php',
+        ['json' => ['student_id' => 8, 'scope' => 'test', 'test_id' => 2, 'value' => 4],
+         'headers' => ['X-CSRF-Token' => $c->csrfFrom($c->lastPage)]]);
+    $res = json_decode($raw, true);
+    assert_same(true, $res['ok'], $raw);
+    $gid = (int) db_val('SELECT id FROM grades WHERE student_id = 8 AND test_id = 2');
+    assert_true($gid > 0, 'новая оценка создана');
+    // удаление: только что добавленная
+    [$st, $raw] = $c->request('POST', $GLOBALS['__BASE'] . '/api/grade.php',
+        ['json' => ['delete' => true, 'grade_id' => $gid],
+         'headers' => ['X-CSRF-Token' => $c->csrfFrom($c->lastPage)]]);
+    $res = json_decode($raw, true);
+    assert_same(true, $res['ok'], $raw);
+    assert_same(0, (int) db_val('SELECT COUNT(*) FROM grades WHERE student_id = 8 AND test_id = 2'), 'оценка удалена админом');
+    // восстановление фикстуры Смирнова: 5
+    $c->request('POST', $GLOBALS['__BASE'] . '/api/grade.php',
+        ['json' => ['student_id' => 4, 'scope' => 'test', 'test_id' => 1, 'value' => 5],
+         'headers' => ['X-CSRF-Token' => $c->csrfFrom($c->lastPage)]]);
+    cleanup('DELETE FROM notifications WHERE user_id IN (4, 8) AND type IN ("grade_added","grade_changed","grade_deleted") AND entity_id IN (1, 2)');
+});
+
+t('журнал преподавателя не пострадал (регрессия R8)', function () {
+    $c = new TestHttpClient();
+    [, $lp] = $c->request('GET', $GLOBALS['__BASE'] . '/login.php');
+    $c->request('POST', $GLOBALS['__BASE'] . '/login.php', ['body' => ['email' => 'teacher@opora.local', 'password' => 'Teacher123!', 'csrf_token' => $c->csrfFrom($lp)]]);
+    [, $page] = $c->request('GET', $GLOBALS['__BASE'] . '/teacher/class.php');
+    assert_contains($page, 'grade-cell-wrap', 'клетки учителя редактируемые');
+    assert_contains($page, 'id="grade-actions"', 'панель подтверждения на месте');
+    assert_contains($page, 'js/grades.js', 'скрипт журнала подключён');
+});
 
 t('админ: список пользователей с поиском и фильтрами (FR-ADMIN-1)', function () {
     $c = admin_client();
