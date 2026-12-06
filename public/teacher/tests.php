@@ -4,6 +4,34 @@
 require_once __DIR__ . '/../../src/bootstrap.php';
 $user = require_role(ROLE_TEACHER, ROLE_ADMIN);
 
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    csrf_check();
+    if (($_POST['action'] ?? '') === 'delete_test') {
+        $testId = (int) ($_POST['test_id'] ?? 0);
+        // id может быть любой версией семейства — разрешаем в корень.
+        $member = db_row('SELECT * FROM tests WHERE id = ? AND deleted_at IS NULL', [$testId]);
+        $rootId = $member ? (int) ($member['family_id'] ?: $member['id']) : 0;
+        $root = $rootId
+            ? db_row('SELECT * FROM tests WHERE id = ? AND deleted_at IS NULL', [$rootId])
+            : null;
+        if (!$root) {
+            flash_add('error', 'Тест не найден или уже удалён');
+            redirect('teacher/tests.php');
+        }
+        if (!can_edit_material($user, (string) $root['created_by'])) {
+            http_403('Удалять тест может только его автор или администратор.');
+        }
+        // Мягкое удаление всего семейства: корень + все версии (R6).
+        // Попытки, оценки и прогресс не меняются — история сохраняется.
+        dbq('UPDATE tests SET deleted_at = ?, is_published = 0, updated_at = ?
+            WHERE (id = ? OR family_id = ?) AND deleted_at IS NULL',
+            [now(), now(), $rootId, $rootId]);
+        flash_add('success', 'Тест «' . $root['title'] . '» удалён. История попыток и оценок сохранена.');
+        redirect('teacher/tests.php');
+    }
+    http_403('Неизвестное действие');
+}
+
 $families = db_all(
     "SELECT COALESCE(family_id, id) AS root_id, MAX(version) AS versions, MIN(id) AS min_id
      FROM tests WHERE deleted_at IS NULL

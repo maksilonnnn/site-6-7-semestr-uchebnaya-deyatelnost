@@ -5,6 +5,32 @@
 (function () {
     "use strict";
 
+    /* R5: зелёный toast «Все данные сохранены» после автоперезагрузки журнала.
+     * Флаг кладётся в sessionStorage в ветке успеха (ниже), а здесь, на свежей
+     * странице, превращается в toast, который исчезает через 5 секунд. */
+    var SAVED_TOAST_KEY = "oporaGradeSavedToast";
+
+    function showSavedToast() {
+        var toast = document.createElement("div");
+        toast.className = "toast toast-success"; // тот же зелёный стиль, что у flash-сообщений
+        toast.setAttribute("role", "status");
+        toast.textContent = "Все данные сохранены";
+        var host = document.querySelector("main.content") || document.body;
+        host.insertBefore(toast, host.firstChild); // «сверху», как серверные flash-плашки
+        window.scrollTo(0, 0);                    // преподаватель мог быть внизу журнала
+        setTimeout(function () { toast.remove(); }, 5000); // исчезает через 5 секунд
+    }
+
+    try {
+        var savedAt = sessionStorage.getItem(SAVED_TOAST_KEY);
+        if (savedAt !== null) {
+            sessionStorage.removeItem(SAVED_TOAST_KEY); // флаг одноразовый: F5 больше не покажет toast
+            if (Date.now() - parseInt(savedAt, 10) < 10000) { // «залежавшийся» флаг не показываем
+                showSavedToast();
+            }
+        }
+    } catch (err) { /* приватный режим: без toast, сохранение работает как обычно */ }
+
     var pending = new Map();
     var open = null;
 
@@ -191,11 +217,15 @@
                     if (cancelBtn) { cancelBtn.disabled = false; }
                     return;
                 }
-                // Оценки сохранены: снимаем флаг «есть несохранённые изменения».
-                // Без этого beforeunload покажет системный диалог «Остаться на
-                // странице?», window.location.reload() не выполнится, и журнал
-                // «зависнет» с заблокированными кнопками (краш после POST).
+                // R4 (НЕ нарушать!): сброс несохранённых изменений ДО reload, иначе
+                // beforeunload покажет системный диалог «Остаться на странице?».
                 pending.clear();
+                // R5: немедленно прячем панель с кнопками — никакого вида «вечной загрузки»
+                // и курсора-колёсика (actions.hidden=true; работает вместе с CSS-фиксом
+                // .grade-actions[hidden] из правки 2).
+                refreshActions();
+                // R5: одноразовый флаг — на перезагруженной странице появится зелёный toast.
+                try { sessionStorage.setItem(SAVED_TOAST_KEY, String(Date.now())); } catch (err) {}
                 window.location.reload();
             });
         });

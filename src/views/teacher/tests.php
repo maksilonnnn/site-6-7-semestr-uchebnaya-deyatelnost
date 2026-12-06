@@ -27,13 +27,17 @@
                         <?php else: ?>
                             <span class="badge badge-muted">Черновик</span>
                         <?php endif; ?>
-                        <?php if ($latest['locked_at']): ?>
-                            <span class="badge">Вопросы зафиксированы</span>
-                        <?php endif; ?>
                     </td>
                     <td style="white-space:nowrap">
                         <?php if ($r['mine']): ?>
                             <a class="btn btn-ghost btn-sm" href="<?= e(url('teacher/test_edit.php?id=' . $latest['id'])) ?>">Вопросы</a>
+                            <form method="post" style="display:inline" action="<?= e(url('teacher/tests.php')) ?>"
+                                  data-confirm="Удалить тест «<?= e($r['root']['title']) ?>»? Он исчезнет из списков и у учеников; история попыток и оценок сохранится.">
+                                <?= csrf_field() ?>
+                                <input type="hidden" name="action" value="delete_test">
+                                <input type="hidden" name="test_id" value="<?= (int) $r['root']['id'] ?>">
+                                <button class="btn btn-danger btn-sm">Удалить</button>
+                            </form>
                         <?php endif; ?>
                         <a class="btn btn-ghost btn-sm" href="<?= e(url('test.php?id=' . $latest['id'])) ?>">Просмотр</a>
                         <?php if (!$r['mine']): ?>
