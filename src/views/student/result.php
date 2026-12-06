@@ -3,6 +3,9 @@
     <div class="result-score"><?= (int) $attempt['score'] ?><span style="color:var(--text-muted);font-size:24px">/<?= (int) $attempt['max_score'] ?></span></div>
     <div>
         <div style="font-weight:600"><?= e($test['title']) ?></div>
+        <?php if (!empty($studentName)): ?>
+            <div style="font-size:14px;color:var(--text-muted);margin-top:4px">Ученик: <?= e($studentName) ?></div>
+        <?php endif; ?>
         <div style="font-size:14px;color:var(--text-muted);margin-top:4px">
             <?= $percent ?>% · завершён <?= e(fmt_datetime($attempt['finished_at'])) ?>
             <?= $attempt['status'] === 'expired' ? ' · время вышло, оценка по сохранённым ответам' : '' ?>

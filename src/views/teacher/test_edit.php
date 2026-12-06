@@ -7,7 +7,7 @@
 
 <?php if (!$test): ?>
     <div class="card" style="max-width:640px">
-        <p style="color:var(--text-muted)">Шаг 1 из 3: создайте тест, затем добавьте 5–7 вопросов (для контрольного — 20) и опубликуйте.</p>
+        <p style="color:var(--text-muted)">Шаг 1 из 3: создайте тест, затем добавьте вопросы и опубликуйте.</p>
         <form method="post">
             <?= csrf_field() ?>
             <input type="hidden" name="action" value="save_test">
@@ -20,9 +20,13 @@
                 <select name="lesson_id" required>
                     <option value="">— выберите урок —</option>
                     <?php foreach ($lessons as $l): ?>
-                        <option value="<?= (int) $l['id'] ?>"><?= (int) $l['sort_order'] ?>. <?= e($l['title']) ?></option>
+                        <option value="<?= (int) $l['id'] ?>" <?= (string) $old['lesson_id'] === (string) $l['id'] ? 'selected' : '' ?>><?= (int) $l['sort_order'] ?>. <?= e($l['title']) ?></option>
                     <?php endforeach; ?>
-                </select></div>
+                </select>
+                <?php if ($errors['lesson_id'] ?? null): ?>
+                    <div class="field-error"><?= e($errors['lesson_id']) ?></div>
+                <?php endif; ?>
+            </div>
             <button class="btn btn-primary">Создать тест</button>
         </form>
     </div>
@@ -31,13 +35,12 @@
 <?php if ($errors['question'] ?? null): ?><div class="alert alert-error"><?= e($errors['question']) ?></div><?php endif; ?>
 
 <?php if ($test['locked_at']): ?>
-    <div class="alert alert-error"><?= e($LOCKED_MESSAGE) ?></div>
+    <div class="alert" style="background:var(--accent-soft);color:var(--ink-800)"><?= e($LOCKED_MESSAGE) ?></div>
 <?php endif; ?>
 
 <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-bottom:12px">
     <?php if ($test['is_published']): ?><span class="badge badge-success">Опубликован</span>
     <?php else: ?><span class="badge badge-muted">Черновик</span><?php endif; ?>
-    <?php if ($test['locked_at']): ?><span class="badge badge-danger">Заблокирован</span><?php endif; ?>
     <span class="badge">Версия <?= (int) $test['version'] ?></span>
     <span class="badge">Вопросов: <?= count($questions) ?></span>
 </div>
@@ -55,7 +58,6 @@
                     <?php if ($v['is_current'] && $v['is_published']): ?><span class="badge badge-success">Актуальная</span>
                     <?php elseif ($v['is_published']): ?><span class="badge">Снята с публикации</span>
                     <?php else: ?><span class="badge badge-muted">Черновик</span><?php endif; ?>
-                    <?php if ($v['locked_at']): ?><span class="badge badge-danger">Заблокирована</span><?php endif; ?>
                 </td>
                 <td><?= (int) $v['attempts_count'] ?></td>
                 <td><?= e(fmt_date($v['created_at'])) ?></td>

@@ -4,14 +4,17 @@
  *
  * Правила блокировки (FR-TEST-14, 16, правило 29):
  * - locked_at заполняется при создании первой попытки (api/test_start.php);
- * - после блокировки вопросы только для чтения, изменения — новой версией;
+ * - после этого вопросы только для чтения, изменения — новой версией;
  * - «Создать новую версию» копирует вопросы в черновик с тем же family_id;
  * - публикация версии переключает is_current и снимает с публикации прежнюю.
+ *
+ * Формулировка статуса (R2): locked_at — это фиксация вопросов для правки,
+ * а НЕ запрет прохождения. Тест остаётся доступным ученикам.
  */
 require_once __DIR__ . '/../../src/bootstrap.php';
 $user = require_role(ROLE_TEACHER, ROLE_ADMIN);
 
-$LOCKED_MESSAGE = 'Тест заблокирован после запуска первой попытки и не разблокируется. Исправить вопрос или опечатку можно только в новой версии теста';
+$LOCKED_MESSAGE = 'Вопросы зафиксированы: тест уже проходили ученики. Для учеников тест остаётся доступным без ограничений. Изменить вопрос или опечатку можно только в новой версии теста (кнопка «Создать новую версию»).';
 
 $id = (int) ($_GET['id'] ?? 0);
 $test = $id ? test_view($id) : null;
@@ -121,19 +124,32 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 dbq('UPDATE tests SET title = ?, description = ?, updated_at = ? WHERE id = ?',
                     [$title, $description ?: null, now(), (int) $test['id']]);
                 flash_add('success', 'Тест сохранён');
-            } else {
-                $lessonId = (int) ($_POST['lesson_id'] ?? 0) ?: null;
-                dbq(
-                    'INSERT INTO tests (topic_id, lesson_id, kind, version, is_current, title, description, created_by, is_published, created_at)
-                     VALUES (?, ?, "self_control", 1, 0, ?, ?, ?, 0, ?)',
-                    [$topicId, $lessonId, $title, $description ?: null, (int) $user['id'], now()]
-                );
-                $id = (int) db()->lastInsertId();
-                flash_add('success', 'Тест создан: добавьте 5–7 вопросов');
+                redirect('teacher/test_edit.php?id=' . (int) $test['id']);
             }
+            // R7: тест самоконтроля обязан иметь урок (CHECK chk_tests_kind_check).
+            $lessonId = (int) ($_POST['lesson_id'] ?? 0) ?: null;
+            if ($lessonId === null) {
+                $errors['lesson_id'] = 'Выберите урок: тест самоконтроля привязывается к уроку';
+            }
+        }
+        if (!$errors) {
+            // R7: версия уникальна для урока и типа ГЛОБАЛЬНО (uq_tests_lesson_kind_version);
+            // мягко удалённые строки тоже занимают ключ — MAX без фильтра deleted_at.
+            // Жёсткая «1» вызывала duplicate key → 500 на любом уроке, где тест уже есть.
+            $nextVersion = (int) db_val(
+                'SELECT COALESCE(MAX(version), 0) + 1 FROM tests WHERE lesson_id = ? AND kind = "self_control"',
+                [$lessonId]
+            );
+            dbq(
+                'INSERT INTO tests (topic_id, lesson_id, kind, version, is_current, title, description, created_by, is_published, created_at)
+                 VALUES (?, ?, "self_control", ?, 0, ?, ?, ?, 0, ?)',
+                [$topicId, $lessonId, $nextVersion, $title, $description ?: null, (int) $user['id'], now()]
+            );
+            $id = (int) db()->lastInsertId();
+            flash_add('success', 'Тест создан: добавьте вопросы');
             redirect('teacher/test_edit.php?id=' . $id);
         }
-        $old = ['title' => $title, 'description' => $description, 'lesson_id' => $old['lesson_id'], 'kind' => 'self_control'];
+        $old = ['title' => $title, 'description' => $description, 'lesson_id' => (int) ($_POST['lesson_id'] ?? 0) ?: '', 'kind' => 'self_control'];
     } elseif ($action === 'add_question' || $action === 'edit_question') {
         if (!$test) {
             http_403('Сначала создайте тест');
@@ -176,17 +192,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
         $errors['question'] = $res;
     } elseif ($action === 'publish' && $test) {
-        $qCount = (int) db_val('SELECT COUNT(*) FROM questions WHERE test_id = ?', [(int) $test['id']]);
-        $need = $test['kind'] === 'control' ? 20 : null;
-        if ($qCount < 5 || ($need === null && $qCount > 7) || ($need !== null && $qCount !== $need)) {
-            $errors['question'] = $need === null
-                ? "Для публикации нужно 5–7 вопросов, сейчас: $qCount"
-                : "Контрольный тест должен содержать ровно 20 вопросов, сейчас: $qCount";
-        } else {
-            [$ok, $res] = test_publish_version((int) $test['id']);
-            flash_add($ok ? 'success' : 'error', $ok ? 'Тест опубликован: ученики видят эту версию' : (string) $res);
-            redirect('teacher/test_edit.php?id=' . $test['id']);
-        }
+        // R9: количество вопросов больше не ограничено — тест может содержать
+        // любое количество вопросов (и самоконтроль, и контрольный).
+        [$ok, $res] = test_publish_version((int) $test['id']);
+        flash_add($ok ? 'success' : 'error', $ok ? 'Тест опубликован: ученики видят эту версию' : (string) $res);
+        redirect('teacher/test_edit.php?id=' . $test['id']);
     }
 }
 

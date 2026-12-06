@@ -11,15 +11,34 @@
         }, 4000);
     });
 
-    // Подтверждение удаления (раздел 7.8)
-    document.querySelectorAll("[data-confirm]").forEach(function (el) {
-        el.addEventListener("click", function (e) {
-            if (!window.confirm(el.getAttribute("data-confirm"))) {
-                e.preventDefault();
-                e.stopPropagation();
-            }
-        });
+    // Подтверждение удаления (раздел 7.8, R7): своё модальное окно вместо
+    // системного диалога. Системный диалог может быть запрещён окружением (iframe
+    // без allow-modals, «не создавать больше диалогов», расширения) — тогда
+    // он молча возвращает false и клик по кнопке НИЧЕГО не делает.
+    var confirmModal = document.getElementById("confirm-modal");
+    var confirmText = document.getElementById("confirm-modal-text");
+    var confirmOk = document.getElementById("confirm-modal-ok");
+    var pendingConfirmForm = null;
+
+    document.addEventListener("click", function (e) {
+        var form = e.target.closest("form[data-confirm]");
+        if (!form) { return; }
+        e.preventDefault(); // обычную отправку отменяем — форму отправит «Подтвердить»
+        pendingConfirmForm = form;
+        if (confirmText) {
+            confirmText.textContent = form.getAttribute("data-confirm") || "Вы уверены?";
+        }
+        if (confirmModal) { confirmModal.classList.add("is-open"); }
     });
+
+    if (confirmOk) {
+        confirmOk.addEventListener("click", function () {
+            if (confirmModal) { confirmModal.classList.remove("is-open"); }
+            var form = pendingConfirmForm;
+            pendingConfirmForm = null;
+            if (form) { form.submit(); } // programmatic submit: CSRF-поле формы уходит с ней
+        });
+    }
 
     // Кнопка отправки: блокировка и «Отправка…» (раздел 7.5)
     document.querySelectorAll("form[data-loading]").forEach(function (form) {
