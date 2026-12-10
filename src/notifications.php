@@ -59,11 +59,6 @@ function notification_templates(): array
             'text'  => '{student} зарегистрировался в классе {class}.',
             'link'  => '/teacher/class.php',
         ],
-        'control_test_completed' => [
-            'title' => 'Контрольный тест завершён',
-            'text'  => '{student} завершил контрольный тест «{test}»: {score} из {max}. Нужно выставить оценку.',
-            'link'  => '/teacher/results.php?test_id={id}',
-        ],
         'system_registration' => [
             'title' => 'Новая регистрация',
             'text'  => 'Зарегистрирован пользователь {student}, класс {class}.',
@@ -184,8 +179,7 @@ function notifications_mark_read(int $userId, ?int $id = null): void
 
 /**
  * Уведомление преподавателю о завершении теста (правило 16, FR-NOTIF-10):
- * самоконтроль — только ПЕРВОЕ завершение по семейству версий;
- * контрольный — каждое завершение через test_submit (FR-NOTIF-15).
+ * только ПЕРВОЕ завершение по семейству версий.
  */
 function notify_test_completed(array $attempt, array $test, array $student): void
 {
@@ -204,13 +198,7 @@ function notify_test_completed(array $attempt, array $test, array $student): voi
         'entity_id'   => (int) $test['id'],
     ];
 
-    if ($test['kind'] === 'control') {
-        // каждое явное завершение контрольного теста
-        notify_class_teacher($classId, 'control_test_completed', $params);
-        return;
-    }
-
-    // Самоконтроль: первое завершение по семейству (COALESCE(family_id, id)).
+    // Первое завершение по семейству (COALESCE(family_id, id)).
     // Текущая попытка исключается по id (её finished_at в БД равен now() —
     // строгое "<" пропустило бы попытку, завершённую в ту же секунду),
     // сравнение — "<=", чтобы ловить завершения в ту же секунду.

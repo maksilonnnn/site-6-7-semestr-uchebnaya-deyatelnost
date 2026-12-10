@@ -71,7 +71,7 @@ function gradebook_for_class(int $classId, int $topicId): array
     $families = db_all(
         'SELECT COALESCE(family_id, id) AS root_id, MAX(id) AS last_id
          FROM tests
-         WHERE topic_id = ? AND kind = "self_control" AND deleted_at IS NULL
+         WHERE topic_id = ? AND deleted_at IS NULL
          GROUP BY COALESCE(family_id, id)
          ORDER BY MIN(id)',
         [$topicId]

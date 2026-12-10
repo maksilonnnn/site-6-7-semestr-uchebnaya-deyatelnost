@@ -3,7 +3,7 @@
 
 <?php if (!$test): ?>
     <div class="card" style="max-width:640px">
-        <p style="color:var(--text-muted)">Шаг 1 из 3: создайте тест, затем добавьте 5–7 вопросов (для контрольного — 20) и опубликуйте.</p>
+        <p style="color:var(--text-muted)">Шаг 1 из 3: создайте тест, затем добавьте 5–7 вопросов и опубликуйте.</p>
         <form method="post">
             <?= csrf_field() ?>
             <input type="hidden" name="action" value="save_test">
@@ -12,7 +12,7 @@
                 <?= isset($errors['title']) ? '<div class="field-error">' . e($errors['title']) . '</div>' : '' ?></div>
             <div class="field"><label>Описание</label>
                 <input name="description" value="<?= e($old['description']) ?>" maxlength="500"></div>
-            <div class="field"><label>Урок (тест самоконтроля привязан к уроку)</label>
+            <div class="field"><label>Урок (тест привязан к уроку)</label>
                 <select name="lesson_id" required>
                     <option value="">— выберите урок —</option>
                     <?php foreach ($lessons as $l): ?>

@@ -24,7 +24,7 @@ function lessons_for_student(int $studentId): array
     return db_all(
         'SELECT l.*, lp.status AS progress_status,
                 (SELECT COUNT(*) FROM tests t
-                  WHERE t.lesson_id = l.id AND t.kind = "self_control"
+                  WHERE t.lesson_id = l.id
                     AND t.is_current = 1 AND t.is_published = 1 AND t.deleted_at IS NULL) AS has_test
          FROM lessons l
          LEFT JOIN lesson_progress lp ON lp.lesson_id = l.id AND lp.student_id = ?
@@ -92,20 +92,8 @@ function current_test_for_lesson(int $lessonId): ?array
 {
     return db_row(
         'SELECT * FROM tests
-         WHERE lesson_id = ? AND kind = "self_control"
-           AND is_current = 1 AND is_published = 1 AND deleted_at IS NULL',
+         WHERE lesson_id = ? AND is_current = 1 AND is_published = 1 AND deleted_at IS NULL',
         [$lessonId]
-    ) ?: null;
-}
-
-/** Актуальный контрольный тест темы. */
-function current_control_test(int $topicId): ?array
-{
-    return db_row(
-        'SELECT * FROM tests
-         WHERE topic_id = ? AND kind = "control"
-           AND is_current = 1 AND is_published = 1 AND deleted_at IS NULL',
-        [$topicId]
     ) ?: null;
 }
 
@@ -172,9 +160,9 @@ function test_create_new_version(int $testId, int $userId): array
             [$familyRoot, $familyRoot]
         );
         dbq(
-            'INSERT INTO tests (topic_id, lesson_id, kind, version, family_id, is_current, title, description,
+            'INSERT INTO tests (topic_id, lesson_id, version, family_id, is_current, title, description,
                                 created_by, is_published, time_limit_minutes, max_attempts, locked_at, created_at)
-             SELECT topic_id, lesson_id, kind, ?, ?, 0, title, description, ?, 0,
+             SELECT topic_id, lesson_id, ?, ?, 0, title, description, ?, 0,
                     time_limit_minutes, max_attempts, NULL, ?
              FROM tests WHERE id = ?',
             [$nextVersion, $familyRoot, $userId, now(), $testId]
@@ -220,11 +208,7 @@ function test_publish_version(int $testId): array
     $pdo = db();
     $pdo->beginTransaction();
     try {
-        if ($test['kind'] === 'self_control') {
-            dbq('UPDATE tests SET is_current = 0, is_published = 0 WHERE lesson_id = ? AND kind = "self_control"', [$test['lesson_id']]);
-        } else {
-            dbq('UPDATE tests SET is_current = 0, is_published = 0 WHERE topic_id = ? AND kind = "control"', [$test['topic_id']]);
-        }
+        dbq('UPDATE tests SET is_current = 0, is_published = 0 WHERE lesson_id = ?', [$test['lesson_id']]);
         dbq(
             'UPDATE tests SET is_current = 1, is_published = 1, published_at = COALESCE(published_at, ?) WHERE id = ?',
             [now(), $testId]
@@ -299,68 +283,24 @@ function attempt_for_student(int $testId, int $studentId): ?array
     );
 }
 
-/**
- * Есть ли завершённая попытка КОНТРОЛЬНОГО теста по теме (лимит «1 попытка на
- * тему», раздел 8.2): попытки самоконтроля лимит не заполняют.
- */
-function has_finished_attempt_on_topic(int $topicId, int $studentId): bool
-{
-    return (bool) db_val(
-        'SELECT COUNT(*) FROM test_attempts ta JOIN tests t ON t.id = ta.test_id
-         WHERE t.topic_id = ? AND t.kind = "control" AND ta.student_id = ? AND ta.status IN ("finished", "expired")',
-        [$topicId, $studentId]
-    );
-}
-
-/** Дедлайн попытки (раздел 8.2): min(started_at + лимит, deadline назначения). */
-function attempt_deadline(string $startedAt, ?array $test, ?array $assignment): ?string
+/** Дедлайн попытки: started_at + лимит времени теста (если задан). */
+function attempt_deadline(string $startedAt, ?array $test): ?string
 {
     $limit = $test && $test['time_limit_minutes'] ? (int) $test['time_limit_minutes'] : null;
-    $byLimit = $limit !== null ? strtotime($startedAt) + $limit * 60 : null;
-    $byAssignment = $assignment && $assignment['deadline_at'] ? strtotime($assignment['deadline_at']) : null;
-    $candidates = array_filter([$byLimit, $byAssignment]);
-    if (!$candidates) {
+    if ($limit === null) {
         return null;
     }
-    return date('Y-m-d H:i:s', min($candidates));
+    return date('Y-m-d H:i:s', strtotime($startedAt) + $limit * 60);
 }
 
 /**
  * Создать (или вернуть активную) попытку (FR-TEST-11, раздел 8.2).
- * Контрольный тест (P2): проверяется назначение класса, окно прохождения
- * и отсутствие завершённой попытки по теме.
  */
 function attempt_start(int $testId, int $studentId): array
 {
     $test = test_view($testId);
     if (!$test || !$test['is_published'] || !$test['is_current']) {
-        return [false, 'Тест недоступен', null];
-    }
-
-    $student = db_row('SELECT * FROM users WHERE id = ?', [$studentId]);
-    $assignment = null;
-
-    if ($test['kind'] === 'control') {
-        if (!$student['class_id']) {
-            return [false, 'Контрольный тест доступен только ученикам класса', null];
-        }
-        $assignment = db_row(
-            'SELECT * FROM test_assignments WHERE test_id = ? AND class_id = ?',
-            [$testId, (int) $student['class_id']]
-        );
-        if (!$assignment) {
-            return [false, 'Контрольный тест ещё не назначен вашему классу', null]; // FR-TEST-21
-        }
-        $nowTs = time();
-        if ($nowTs < strtotime($assignment['scheduled_at'])) {
-            return [false, 'Тест откроется ' . fmt_datetime($assignment['scheduled_at']), null];
-        }
-        if ($assignment['deadline_at'] && $nowTs > strtotime($assignment['deadline_at'])) {
-            return [false, 'Срок прохождения истёк', null];
-        }
-        if (has_finished_attempt_on_topic((int) $test['topic_id'], $studentId)) {
-            return [false, 'Контрольный тест можно пройти только один раз', null]; // правило 28
-        }
+        return [false, 'Тест недоступен'];
     }
 
     $existing = db_row(
@@ -368,16 +308,16 @@ function attempt_start(int $testId, int $studentId): array
         [$testId, $studentId]
     );
     if ($existing) {
-        return [true, attempt_expire_lazy($existing), $assignment];
+        return [true, attempt_expire_lazy($existing)];
     }
 
     $startedAt = now();
-    $deadline = attempt_deadline($startedAt, $test, $assignment);
+    $deadline = attempt_deadline($startedAt, $test);
 
     dbq(
-        'INSERT INTO test_attempts (test_id, assignment_id, student_id, status, started_at, deadline_at, created_at)
-         VALUES (?, ?, ?, "in_progress", ?, ?, ?)',
-        [$testId, $assignment['id'] ?? null, $studentId, $startedAt, $deadline, now()]
+        'INSERT INTO test_attempts (test_id, student_id, status, started_at, deadline_at, created_at)
+         VALUES (?, ?, "in_progress", ?, ?, ?)',
+        [$testId, $studentId, $startedAt, $deadline, now()]
     );
     $attemptId = (int) db()->lastInsertId();
 
@@ -386,12 +326,10 @@ function attempt_start(int $testId, int $studentId): array
     dbq('UPDATE tests SET locked_at = COALESCE(locked_at, ?) WHERE id = ?', [now(), $testId]);
 
     // Прогресс урока: старт теста — тоже явное действие (FR-LESSON-3)
-    if ($test['lesson_id']) {
-        lesson_start($studentId, (int) $test['lesson_id']);
-    }
+    lesson_start($studentId, (int) $test['lesson_id']);
 
     $attempt = db_row('SELECT * FROM test_attempts WHERE id = ?', [$attemptId]);
-    return [true, $attempt, $assignment];
+    return [true, $attempt];
 }
 
 /** Сохранить ответ автосохранения (upsert по attempt_id+question_id, раздел 8.2). */

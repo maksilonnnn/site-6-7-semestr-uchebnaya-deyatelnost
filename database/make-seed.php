@@ -222,7 +222,7 @@ $sql[] = '';
 
 // ---------------------------------------------------------------- тесты
 // id: 1 = тест урока 1; 2 = тест урока 2 v1 (заблокирован, есть попытка);
-//     3 = тест урока 2 v2 (актуальный); 4..7 = тесты уроков 3..6; 8 = контрольный
+//     3 = тест урока 2 v2 (актуальный); 4..7 = тесты уроков 3..6
 $testInserts = [];
 foreach ($data['tests'] as $i => $t) {
     $lessonNo = $t['lesson'];
@@ -231,27 +231,22 @@ foreach ($data['tests'] as $i => $t) {
     }
     $testId = $lessonNo === 1 ? 1 : $lessonNo + 1; // урок 3 → id 4, ..., урок 6 → id 7
     $testInserts[] = sprintf(
-        "(%d, 1, %d, 'self_control', 1, NULL, 1, %s, NULL, %d, 1, DATE_SUB(NOW(), INTERVAL %d DAY), NULL, NULL, NULL, DATE_SUB(NOW(), INTERVAL 17 DAY))",
+        "(%d, 1, %d, 1, NULL, 1, %s, NULL, %d, 1, DATE_SUB(NOW(), INTERVAL %d DAY), NULL, NULL, NULL, DATE_SUB(NOW(), INTERVAL 17 DAY))",
         $testId, $lessonNo, q($t['title']), $lessonNo === 1 ? 2 : 3, 17 - $lessonNo
     );
 }
 // версия 1 теста урока 2: заблокирована (locked_at), снята с публикации после выпуска v2
 $testInserts[] = sprintf(
-    "(2, 1, 2, 'self_control', 1, NULL, 0, %s, NULL, 3, 0, DATE_SUB(NOW(), INTERVAL 15 DAY), NULL, NULL, DATE_SUB(NOW(), INTERVAL 6 DAY), DATE_SUB(NOW(), INTERVAL 17 DAY))",
+    "(2, 1, 2, 1, NULL, 0, %s, NULL, 3, 0, DATE_SUB(NOW(), INTERVAL 15 DAY), NULL, NULL, DATE_SUB(NOW(), INTERVAL 6 DAY), DATE_SUB(NOW(), INTERVAL 17 DAY))",
     q($data['tests'][1]['title'])
 );
 // версия 2 теста урока 2: актуальная, опубликована
 $testInserts[] = sprintf(
-    "(3, 1, 2, 'self_control', 2, 2, 1, %s, NULL, 3, 1, DATE_SUB(NOW(), INTERVAL 6 DAY), NULL, NULL, NULL, DATE_SUB(NOW(), INTERVAL 6 DAY))",
+    "(3, 1, 2, 2, 2, 1, %s, NULL, 3, 1, DATE_SUB(NOW(), INTERVAL 6 DAY), NULL, NULL, NULL, DATE_SUB(NOW(), INTERVAL 6 DAY))",
     q($data['tests'][1]['title'])
 );
-// контрольный тест (заготовка 6-го семестра): 20 вопросов, 40 минут, 1 попытка
-$testInserts[] = sprintf(
-    "(8, 1, NULL, 'control', 1, NULL, 1, %s, %s, 2, 1, DATE_SUB(NOW(), INTERVAL 10 DAY), 40, 1, NULL, DATE_SUB(NOW(), INTERVAL 10 DAY))",
-    q($data['control_test']['title']), q($data['control_test']['description'])
-);
-$sql[] = '-- Тесты: 6 самоконтроля (у урока 2 — две версии, v1 заблокирована с попыткой) + контрольный';
-$sql[] = 'INSERT INTO tests (id, topic_id, lesson_id, kind, version, family_id, is_current, title, description, created_by, is_published, published_at, time_limit_minutes, max_attempts, locked_at, created_at) VALUES';
+$sql[] = '-- Тесты: 6 самоконтроля (у урока 2 — две версии, v1 заблокирована с попыткой)';
+$sql[] = 'INSERT INTO tests (id, topic_id, lesson_id, version, family_id, is_current, title, description, created_by, is_published, published_at, time_limit_minutes, max_attempts, locked_at, created_at) VALUES';
 $sql[] = implode(",\n", $testInserts) . ';';
 $sql[] = '';
 
@@ -295,11 +290,6 @@ $emitQuestions(3, $data['tests'][1]['questions']);
 foreach ([2 => 4, 3 => 5, 4 => 6, 5 => 7] as $ti => $testId) {
     $emitQuestions($testId, $data['tests'][$ti]['questions']);
 }
-// тест 8: контрольный (20 вопросов)
-$emitQuestions(8, array_map(
-    fn($q) => [$q[0], $q[1], 'correct' => $q['correct'], 'explanation' => 'Разбор — в уроке ' . $q['lesson'] . '.'],
-    $data['control_test']['questions']
-));
 
 $sql[] = 'INSERT INTO questions (id, test_id, question_text, explanation, sort_order, created_at) VALUES';
 $sql[] = implode(",\n", $questionRows) . ';';
@@ -318,7 +308,7 @@ $answerRows = [];
     $flags = [8 => true, 9 => true, 10 => true, 11 => true, 12 => false, 13 => true]; // 5 из 6
     $started = $ago(6);
     $attemptRows[] = sprintf(
-        '(1, 2, NULL, 4, "finished", %s, DATE_ADD(%s, INTERVAL 22 MINUTE), %s, 5, 6, %s)',
+        '(1, 2, 4, "finished", %s, DATE_ADD(%s, INTERVAL 22 MINUTE), %s, 5, 6, %s)',
         $started, $started, "DATE_ADD($started, INTERVAL 22 MINUTE)", "DATE_ADD($started, INTERVAL 22 MINUTE)"
     );
     foreach ($flags as $qid => $isOk) {
@@ -338,7 +328,7 @@ $answerRows = [];
     $volkovaId = student_id('Волкова', 'Анна', $byName);
     $started = $ago(5, 30);
     $attemptRows[] = sprintf(
-        '(2, 1, NULL, %d, "finished", %s, DATE_ADD(%s, INTERVAL 15 MINUTE), %s, 5, 7, %s)',
+        '(2, 1, %d, "finished", %s, DATE_ADD(%s, INTERVAL 15 MINUTE), %s, 5, 7, %s)',
         $volkovaId, $started, $started, "DATE_ADD($started, INTERVAL 15 MINUTE)", "DATE_ADD($started, INTERVAL 15 MINUTE)"
     );
     foreach ($flags as $qid => $isOk) {
@@ -358,7 +348,7 @@ $answerRows = [];
     $ivanovId = student_id('Иванов', 'Михаил', $byName);
     $started = $ago(5, 120);
     $attemptRows[] = sprintf(
-        '(3, 1, NULL, %d, "finished", %s, DATE_ADD(%s, INTERVAL 18 MINUTE), %s, 4, 7, %s)',
+        '(3, 1, %d, "finished", %s, DATE_ADD(%s, INTERVAL 18 MINUTE), %s, 4, 7, %s)',
         $ivanovId, $started, $started, "DATE_ADD($started, INTERVAL 18 MINUTE)", "DATE_ADD($started, INTERVAL 18 MINUTE)"
     );
     foreach ($flags as $qid => $isOk) {
@@ -373,7 +363,7 @@ $answerRows = [];
 }
 
 $sql[] = '-- Завершённые попытки: Смирнов (тест урока 2 v1, 5/6), Волкова (тест урока 1, 5/7), Иванов (4/7)';
-$sql[] = 'INSERT INTO test_attempts (id, test_id, assignment_id, student_id, status, started_at, deadline_at, finished_at, score, max_score, created_at) VALUES';
+$sql[] = 'INSERT INTO test_attempts (id, test_id, student_id, status, started_at, deadline_at, finished_at, score, max_score, created_at) VALUES';
 $sql[] = implode(",\n", $attemptRows) . ';';
 $sql[] = '';
 $sql[] = 'INSERT INTO attempt_answers (attempt_id, question_id, answer_option_id, is_correct) VALUES';
@@ -418,18 +408,11 @@ $sql[] = 'INSERT INTO grades (id, student_id, scope, test_id, topic_id, teacher_
 $sql[] = implode(",\n", $insertGrades) . ';';
 $sql[] = '';
 
-// ---------------------------------------------------------------- назначения контрольного теста (P2)
-$sql[] = '-- Назначения контрольного теста классам (P2): окно через 3–10 дней';
-$sql[] = 'INSERT INTO test_assignments (id, test_id, class_id, scheduled_at, deadline_at, created_by, created_at) VALUES
-(1, 8, 1, DATE_ADD(CURDATE(), INTERVAL 3 DAY) + INTERVAL 600 MINUTE, DATE_ADD(CURDATE(), INTERVAL 10 DAY) + INTERVAL 1439 MINUTE, 2, NOW()),
-(2, 8, 2, DATE_ADD(CURDATE(), INTERVAL 4 DAY) + INTERVAL 600 MINUTE, DATE_ADD(CURDATE(), INTERVAL 10 DAY) + INTERVAL 1439 MINUTE, 3, NOW());';
-$sql[] = '';
-
 // ---------------------------------------------------------------- встречи
 $sql[] = '-- Встречи: через 2 дня (10 А) и через 7 дней (10 Б) — относительные даты (раздел 16)';
 $sql[] = 'INSERT INTO meetings (id, class_id, teacher_id, title, description, starts_at, duration_minutes, link, status, created_at) VALUES
 (1, 1, 2, "Практикум по операционным системам", "Разбор типовых задач: процессы, память, файловые системы. Приготовьте вопросы.", DATE_ADD(CURDATE(), INTERVAL 2 DAY) + INTERVAL 870 MINUTE, 45, "https://mts-link.ru/opora-os-practicum", "scheduled", DATE_SUB(NOW(), INTERVAL 1 DAY)),
-(2, 2, 3, "Итоговое занятие по теме", "Повторение главы 2 перед контрольным тестом.", DATE_ADD(CURDATE(), INTERVAL 7 DAY) + INTERVAL 900 MINUTE, 60, "https://mts-link.ru/opora-final-session", "scheduled", DATE_SUB(NOW(), INTERVAL 2 DAY));';
+(2, 2, 3, "Итоговое занятие по теме", "Повторение главы 2.", DATE_ADD(CURDATE(), INTERVAL 7 DAY) + INTERVAL 900 MINUTE, 60, "https://mts-link.ru/opora-final-session", "scheduled", DATE_SUB(NOW(), INTERVAL 2 DAY));';
 $sql[] = '';
 
 // ---------------------------------------------------------------- уведомления

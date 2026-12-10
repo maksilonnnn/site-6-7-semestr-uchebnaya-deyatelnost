@@ -36,7 +36,7 @@ $avg = $n ? round($avg / $n, 1) : null;
 
 // Прошли последний опубликованный тест
 $lastTest = db_val(
-    'SELECT id FROM tests WHERE topic_id = ? AND kind = "self_control" AND is_current = 1 AND is_published = 1
+    'SELECT id FROM tests WHERE topic_id = ? AND is_current = 1 AND is_published = 1
      ORDER BY id DESC LIMIT 1',
     [$topicId]
 );

@@ -22,12 +22,11 @@
 <h3 style="font-size:16px;margin-top:20px">Тесты</h3>
 <div class="card">
     <div class="table-wrap"><table>
-        <thead><tr><th>Тест</th><th>Тип</th><th>Версия</th><th>Вопросов</th><th>Автор</th><th>Статус</th><th></th></tr></thead>
+        <thead><tr><th>Тест</th><th>Версия</th><th>Вопросов</th><th>Автор</th><th>Статус</th><th></th></tr></thead>
         <tbody>
         <?php foreach ($tests as $t): ?>
             <tr>
                 <td style="font-weight:600"><?= e($t['title']) ?><?= $t['lesson_id'] ? '<div style="font-size:12px;color:var(--text-muted)">к уроку «' . e($t['lesson_title']) . '»</div>' : '' ?></td>
-                <td><span class="badge"><?= $t['kind'] === 'control' ? 'Контрольный' : 'Самоконтроль' ?></span></td>
                 <td>v<?= (int) $t['version'] ?></td>
                 <td><?= (int) $t['questions'] ?></td>
                 <td><?= e($t['author_name']) ?></td>

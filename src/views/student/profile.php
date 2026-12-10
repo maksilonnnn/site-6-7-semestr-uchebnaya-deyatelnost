@@ -35,22 +35,4 @@
             </form>
         </div>
     </div>
-
-    <aside>
-        <div class="card">
-            <h3 style="font-size:16px">Результаты контрольных тестов</h3>
-            <div style="font-size:13px;color:var(--text-muted);margin-bottom:10px">Появятся после прохождения контрольного теста (6-й семестр).</div>
-            <?php if (!$controlResults): ?>
-                <div style="color:var(--text-muted);font-size:14px">Пока нет результатов.</div>
-            <?php else: foreach ($controlResults as $r): ?>
-                <div style="display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--line);font-size:14px">
-                    <div>
-                        <div style="font-weight:600"><?= e($r['title']) ?></div>
-                        <div style="color:var(--text-muted);font-size:12px"><?= e(fmt_date($r['finished_at'])) ?></div>
-                    </div>
-                    <span class="grade-cell"><?= (int) $r['score'] ?>/<?= (int) $r['max_score'] ?></span>
-                </div>
-            <?php endforeach; endif; ?>
-        </div>
-    </aside>
 </div>

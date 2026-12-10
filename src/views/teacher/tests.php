@@ -7,7 +7,7 @@
 <div class="card">
     <div class="table-wrap">
         <table>
-            <thead><tr><th>Тест</th><th>Тип</th><th>Версии</th><th>Вопросов</th><th>Попыток</th><th>Статус</th><th></th></tr></thead>
+            <thead><tr><th>Тест</th><th>Версии</th><th>Вопросов</th><th>Попыток</th><th>Статус</th><th></th></tr></thead>
             <tbody>
             <?php foreach ($rows as $r): $latest = $r['latest']; ?>
                 <tr>
@@ -17,7 +17,6 @@
                             <div style="font-size:12px;color:var(--text-muted)">к уроку «<?= e($r['root']['lesson_title']) ?>»</div>
                         <?php endif; ?>
                     </td>
-                    <td><span class="badge"><?= $r['root']['kind'] === 'control' ? 'Контрольный' : 'Самоконтроль' ?></span></td>
                     <td><?= $r['versions'] ?></td>
                     <td><?= (int) $r['questions'] ?></td>
                     <td><?= (int) $r['attempts'] ?></td>

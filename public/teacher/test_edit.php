@@ -26,7 +26,6 @@ $errors = [];
 $old = [
     'title' => $test['title'] ?? '',
     'description' => $test['description'] ?? '',
-    'kind' => $test['kind'] ?? 'self_control',
     'lesson_id' => $test['lesson_id'] ?? '',
 ];
 
@@ -112,8 +111,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             } else {
                 $lessonId = (int) ($_POST['lesson_id'] ?? 0) ?: null;
                 dbq(
-                    'INSERT INTO tests (topic_id, lesson_id, kind, version, is_current, title, description, created_by, is_published, created_at)
-                     VALUES (?, ?, "self_control", 1, 0, ?, ?, ?, 0, ?)',
+                    'INSERT INTO tests (topic_id, lesson_id, version, is_current, title, description, created_by, is_published, created_at)
+                     VALUES (?, ?, 1, 0, ?, ?, ?, 0, ?)',
                     [$topicId, $lessonId, $title, $description ?: null, (int) $user['id'], now()]
                 );
                 $id = (int) db()->lastInsertId();
@@ -121,7 +120,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             }
             redirect('teacher/test_edit.php?id=' . $id);
         }
-        $old = ['title' => $title, 'description' => $description, 'lesson_id' => $old['lesson_id'], 'kind' => 'self_control'];
+        $old = ['title' => $title, 'description' => $description, 'lesson_id' => $old['lesson_id']];
     } elseif ($action === 'add_question' || $action === 'edit_question') {
         if (!$test) {
             http_403('Сначала создайте тест');
@@ -148,11 +147,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $errors['question'] = $res;
     } elseif ($action === 'publish' && $test) {
         $qCount = (int) db_val('SELECT COUNT(*) FROM questions WHERE test_id = ?', [(int) $test['id']]);
-        $need = $test['kind'] === 'control' ? 20 : null;
-        if ($qCount < 5 || ($need === null && $qCount > 7) || ($need !== null && $qCount !== $need)) {
-            $errors['question'] = $need === null
-                ? "Для публикации нужно 5–7 вопросов, сейчас: $qCount"
-                : "Контрольный тест должен содержать ровно 20 вопросов, сейчас: $qCount";
+        if ($qCount < 5 || $qCount > 7) {
+            $errors['question'] = "Для публикации нужно 5–7 вопросов, сейчас: $qCount";
         } else {
             [$ok, $res] = test_publish_version((int) $test['id']);
             flash_add($ok ? 'success' : 'error', $ok ? 'Тест опубликован: ученики видят эту версию' : (string) $res);

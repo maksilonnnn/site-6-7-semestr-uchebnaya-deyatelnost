@@ -2,7 +2,6 @@
 /**
  * POST /api/test_submit.php — проверить ответы и завершить попытку (FR-TEST-5, 7).
  * Целостность: только вопросы этого теста и варианты этих вопросов (раздел 11.6).
- * Контрольный тест: подсветки нет, результаты сохраняются (FR-TEST-9, 10).
  */
 require_once __DIR__ . '/../../src/bootstrap.php';
 
@@ -26,9 +25,6 @@ if ($attempt['deadline_at'] && strtotime($attempt['deadline_at']) <= time()) {
     attempt_finish($attempt, 'expired');
     json_out(['ok' => false, 'error' => 'Время вышло: попытка завершена по сохранённым ответам', 'expired' => true], 409);
 }
-
-// Контрольный тест: одно окно попытки (FR-TEST-11) — не проверяем окно здесь:
-// старт уже прошёл проверку назначения; отправка после дедлайна запрещена выше.
 
 $testId = (int) $attempt['test_id'];
 $validQuestions = [];

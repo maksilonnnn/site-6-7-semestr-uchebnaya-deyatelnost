@@ -1,6 +1,5 @@
 <?php
-/** Профиль (FR-PROFILE-1..5): ФИО, email, роль, класс; смена своего пароля;
- * результаты контрольных тестов (6-й семестр). */
+/** Профиль (FR-PROFILE-1..5): ФИО, email, роль, класс; смена своего пароля. */
 require_once __DIR__ . '/../src/bootstrap.php';
 $user = require_login();
 
@@ -30,17 +29,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 }
 
-$controlResults = db_all(
-    'SELECT ta.*, t.title FROM test_attempts ta JOIN tests t ON t.id = ta.test_id
-     WHERE ta.student_id = ? AND t.kind = "control" AND ta.status IN ("finished","expired")
-     ORDER BY ta.started_at DESC',
-    [(int) $user['id']]
-);
 $classes = $user['role_code'] === ROLE_TEACHER
     ? teacher_classes((int) $user['id'])
     : [];
 
 page('student/profile.php', [
-    'user' => $user, 'errors' => $errors, 'controlResults' => $controlResults,
+    'user' => $user, 'errors' => $errors,
     'classes' => $classes,
 ], ['title' => 'Профиль', 'active' => 'profile', 'user' => $user]);

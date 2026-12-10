@@ -2,7 +2,6 @@
 /**
  * POST /api/test_start.php — создать попытку (FR-TEST-11, 14).
  * Возвращает attempt_id и дедлайн. Блокирует тест при первой попытке (locked_at).
- * В P0 эндпоинт работает только с самоконтролем (см. attempt_start для контроля).
  */
 require_once __DIR__ . '/../../src/bootstrap.php';
 
@@ -17,7 +16,7 @@ if (!$test) {
     json_out(['ok' => false, 'error' => 'Тест не найден'], 404);
 }
 
-[$ok, $attemptOrError, $assignment] = attempt_start($testId, (int) $user['id']);
+[$ok, $attemptOrError] = attempt_start($testId, (int) $user['id']);
 if (!$ok) {
     json_out(['ok' => false, 'error' => $attemptOrError], 403);
 }

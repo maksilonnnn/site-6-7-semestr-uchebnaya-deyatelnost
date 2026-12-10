@@ -1,5 +1,5 @@
 <h1>Тесты</h1>
-<p style="color:var(--text-muted)">Самоконтроль по каждому уроку — можно проходить повторно. Контрольный тест — одна попытка.</p>
+<p style="color:var(--text-muted)">Самоконтроль по каждому уроку — можно проходить повторно.</p>
 
 <div style="display:grid;gap:14px">
     <?php foreach ($tests as $row):
@@ -34,30 +34,3 @@
     </div>
     <?php endforeach; ?>
 </div>
-
-<?php if ($control): ?>
-<h2 style="margin-top:28px;font-size:20px">Контрольный тест <span class="badge badge-muted">6-й семестр</span></h2>
-<div class="card">
-    <div style="display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap;align-items:center">
-        <div>
-            <div style="font-weight:600"><?= e($control['title']) ?></div>
-            <div style="font-size:13px;color:var(--text-muted);margin-top:4px">
-                <?= (int) db_val('SELECT COUNT(*) FROM questions WHERE test_id = ?', [$control['id']]) ?> вопросов ·
-                <?= (int) $control['time_limit_minutes'] ?> минут · 1 попытка · правильные ответы не показываются
-            </div>
-            <?php if ($controlAssignment): ?>
-                <div style="font-size:13px;color:var(--text-muted);margin-top:4px">
-                    Назначен: <?= e(fmt_datetime($controlAssignment['scheduled_at'])) ?> — <?= e(fmt_datetime($controlAssignment['deadline_at'])) ?>
-                </div>
-            <?php endif; ?>
-        </div>
-        <?php if ($controlDone): ?>
-            <span class="badge badge-success">Пройден</span>
-        <?php elseif ($controlAssignment): ?>
-            <a class="btn btn-dark" href="<?= e(url('test.php?id=' . $control['id'])) ?>">Открыть →</a>
-        <?php else: ?>
-            <span class="badge badge-muted">Ещё не назначен</span>
-        <?php endif; ?>
-    </div>
-</div>
-<?php endif; ?>

@@ -1,6 +1,5 @@
 <?php
-/** Результат попытки с подсветкой и пояснениями (FR-TEST-7).
- * Для контрольного теста подсветки нет (FR-TEST-9). */
+/** Результат попытки с подсветкой и пояснениями (FR-TEST-7). */
 require_once __DIR__ . '/../src/bootstrap.php';
 $user = require_role(ROLE_STUDENT);
 
@@ -16,9 +15,8 @@ if (!$test) {
 }
 $questions = attempt_review($attemptId);
 $percent = $attempt['max_score'] ? round($attempt['score'] / $attempt['max_score'] * 100) : 0;
-$showAnswers = $test['kind'] !== 'control'; // контрольный — без подсветки (FR-TEST-9)
 
 page('student/result.php', [
     'user' => $user, 'attempt' => $attempt, 'test' => $test,
-    'questions' => $questions, 'percent' => $percent, 'showAnswers' => $showAnswers,
+    'questions' => $questions, 'percent' => $percent,
 ], ['title' => 'Результат', 'active' => 'tests', 'user' => $user]);

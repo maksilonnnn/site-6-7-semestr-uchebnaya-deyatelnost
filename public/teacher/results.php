@@ -5,7 +5,7 @@ $user = require_role(ROLE_TEACHER);
 
 $testId = (int) ($_GET['test_id'] ?? 0);
 $tests = db_all(
-    "SELECT DISTINCT COALESCE(family_id, id) AS root_id FROM tests WHERE deleted_at IS NULL AND kind = 'self_control' ORDER BY root_id"
+    "SELECT DISTINCT COALESCE(family_id, id) AS root_id FROM tests WHERE deleted_at IS NULL ORDER BY root_id"
 );
 $selectedTest = null;
 foreach ($tests as $t) {

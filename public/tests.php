@@ -26,14 +26,6 @@ foreach ($lessons as $l) {
         ),
     ];
 }
-$control = current_control_test((int) db_val('SELECT id FROM topics ORDER BY id LIMIT 1'));
-$controlDone = $control ? has_finished_attempt_on_topic((int) $control['topic_id'], (int) $user['id']) : false;
-$controlAssignment = ($control && $user['class_id']) ? db_row(
-    'SELECT * FROM test_assignments WHERE test_id = ? AND class_id = ?',
-    [$control['id'], (int) $user['class_id']]
-) : null;
-
 page('student/tests.php', [
-    'user' => $user, 'tests' => $tests, 'control' => $control,
-    'controlDone' => $controlDone, 'controlAssignment' => $controlAssignment,
+    'user' => $user, 'tests' => $tests,
 ], ['title' => 'Тесты', 'active' => 'tests', 'user' => $user]);

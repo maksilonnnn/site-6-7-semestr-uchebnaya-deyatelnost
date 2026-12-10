@@ -13,7 +13,7 @@ SET FOREIGN_KEY_CHECKS = 0;
 DROP TABLE IF EXISTS
     audit_log, registration_attempts, login_attempts, settings,
     notifications, meetings, grades, lesson_progress, attempt_answers,
-    test_attempts, test_assignments, answer_options, questions, tests,
+    test_attempts, answer_options, questions, tests,
     lessons, topics, classes, users, roles;
 
 -- ----------------------------------------------------------------------------
@@ -123,15 +123,13 @@ CREATE TABLE lessons (
 
 -- ----------------------------------------------------------------------------
 -- 6. Тесты (версии, семейства версий)
---    current_*  — generated columns для ограничения «один актуальный тест
---    на урок/тему» (раздел 8.5); control_topic_id — для уникальности версий
---    контрольного теста (у него lesson_id IS NULL, обычный UNIQUE не сработает).
+--    current_lesson_id — generated column для ограничения «один актуальный
+--    тест на урок» (раздел 8.5).
 -- ----------------------------------------------------------------------------
 CREATE TABLE tests (
     id                  INT UNSIGNED   NOT NULL AUTO_INCREMENT,
     topic_id            INT UNSIGNED   NOT NULL,
-    lesson_id           INT UNSIGNED   NULL,
-    kind                ENUM('self_control', 'control') NOT NULL,
+    lesson_id           INT UNSIGNED   NOT NULL,
     version             INT UNSIGNED   NOT NULL DEFAULT 1,
     family_id           INT UNSIGNED   NULL,            -- id первой версии семейства
     is_current          TINYINT(1)     NOT NULL DEFAULT 0,
@@ -147,38 +145,27 @@ CREATE TABLE tests (
     updated_at          DATETIME       NULL,
     deleted_at          DATETIME       NULL,
     PRIMARY KEY (id),
-    UNIQUE KEY uq_tests_lesson_kind_version (lesson_id, kind, version),
+    UNIQUE KEY uq_tests_lesson_version (lesson_id, version),
     KEY idx_tests_family (family_id),
     KEY idx_tests_topic (topic_id),
     CONSTRAINT fk_tests_topic   FOREIGN KEY (topic_id)   REFERENCES topics (id),
     CONSTRAINT fk_tests_lesson  FOREIGN KEY (lesson_id)  REFERENCES lessons (id),
     CONSTRAINT fk_tests_family  FOREIGN KEY (family_id)  REFERENCES tests (id),
     CONSTRAINT fk_tests_author FOREIGN KEY (created_by)  REFERENCES users (id),
-    CONSTRAINT chk_tests_kind_check CHECK (
-        (kind = 'self_control' AND lesson_id IS NOT NULL)
-        OR (kind = 'control' AND lesson_id IS NULL)
-    ),
     CONSTRAINT chk_tests_published CHECK (is_published IN (0, 1)),
     CONSTRAINT chk_tests_current CHECK (is_current IN (0, 1)),
     CONSTRAINT chk_tests_time_limit CHECK (time_limit_minutes IS NULL OR time_limit_minutes BETWEEN 1 AND 180),
     CONSTRAINT chk_tests_max_attempts CHECK (max_attempts IS NULL OR max_attempts BETWEEN 1 AND 10)
 ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_unicode_ci;
 
--- Generated columns и UNIQUE-индексы на них добавляются после создания таблицы:
--- один актуальный тест на урок (self_control) и на тему (control),
--- уникальность версий контрольного теста (у него lesson_id IS NULL).
+-- Generated column и UNIQUE-индекс на нём добавляются после создания таблицы:
+-- один актуальный тест на урок.
 ALTER TABLE tests
     ADD COLUMN current_lesson_id INT UNSIGNED AS
-        (IF(is_current = 1 AND kind = 'self_control', lesson_id, NULL)) STORED,
-    ADD COLUMN current_topic_id INT UNSIGNED AS
-        (IF(is_current = 1 AND kind = 'control', topic_id, NULL)) STORED,
-    ADD COLUMN control_topic_id INT UNSIGNED AS
-        (IF(kind = 'control', topic_id, NULL)) STORED;
+        (IF(is_current = 1, lesson_id, NULL)) STORED;
 
 ALTER TABLE tests
-    ADD UNIQUE KEY uq_tests_current_lesson (current_lesson_id),
-    ADD UNIQUE KEY uq_tests_current_topic (current_topic_id),
-    ADD UNIQUE KEY uq_tests_control_topic_version (control_topic_id, version);
+    ADD UNIQUE KEY uq_tests_current_lesson (current_lesson_id);
 
 -- ----------------------------------------------------------------------------
 -- 7. Вопросы и варианты ответов
@@ -209,35 +196,13 @@ CREATE TABLE answer_options (
 ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_unicode_ci;
 
 -- ----------------------------------------------------------------------------
--- 8. Назначения тестов классам (контрольный тест; дата и дедлайн для класса)
--- ----------------------------------------------------------------------------
-CREATE TABLE test_assignments (
-    id           INT UNSIGNED NOT NULL AUTO_INCREMENT,
-    test_id      INT UNSIGNED NOT NULL,
-    class_id     INT UNSIGNED NOT NULL,
-    scheduled_at DATETIME     NOT NULL,
-    deadline_at  DATETIME     NULL,
-    created_by   INT UNSIGNED NOT NULL,
-    created_at   DATETIME     NOT NULL,
-    updated_at   DATETIME     NULL,
-    PRIMARY KEY (id),
-    UNIQUE KEY uq_assignments_test_class (test_id, class_id),
-    KEY idx_assignments_class_sched (class_id, scheduled_at),
-    CONSTRAINT fk_assignments_test  FOREIGN KEY (test_id)    REFERENCES tests (id),
-    CONSTRAINT fk_assignments_class FOREIGN KEY (class_id)   REFERENCES classes (id),
-    CONSTRAINT fk_assignments_author FOREIGN KEY (created_by) REFERENCES users (id),
-    CONSTRAINT chk_assignments_deadline CHECK (deadline_at IS NULL OR deadline_at >= scheduled_at)
-) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_unicode_ci;
-
--- ----------------------------------------------------------------------------
--- 9. Попытки тестов
+-- 8. Попытки тестов
 --    active_test_id — generated column: одна активная попытка на тест
 --    у ученика (UNIQUE по NULL не срабатывает, поэтому generated column).
 -- ----------------------------------------------------------------------------
 CREATE TABLE test_attempts (
     id             BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
     test_id        INT UNSIGNED    NOT NULL,
-    assignment_id  INT UNSIGNED    NULL,
     student_id     INT UNSIGNED    NOT NULL,
     status         ENUM('in_progress', 'finished', 'expired') NOT NULL DEFAULT 'in_progress',
     score          SMALLINT UNSIGNED NULL,
@@ -249,10 +214,8 @@ CREATE TABLE test_attempts (
     created_at     DATETIME        NOT NULL,
     PRIMARY KEY (id),
     KEY idx_attempts_student_test (student_id, test_id, started_at),
-    KEY idx_attempts_assignment (assignment_id, status),
     KEY idx_attempts_test (test_id),
     CONSTRAINT fk_attempts_test       FOREIGN KEY (test_id)       REFERENCES tests (id),
-    CONSTRAINT fk_attempts_assignment FOREIGN KEY (assignment_id) REFERENCES test_assignments (id),
     CONSTRAINT fk_attempts_student    FOREIGN KEY (student_id)    REFERENCES users (id)
 ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_unicode_ci;
 
@@ -264,7 +227,7 @@ ALTER TABLE test_attempts
     ADD UNIQUE KEY uq_attempts_active (student_id, active_test_id);
 
 -- ----------------------------------------------------------------------------
--- 10. Ответы в попытке (UNIPLE (attempt_id, question_id) — upsert автосохранения)
+-- 9. Ответы в попытке (UNIPLE (attempt_id, question_id) — upsert автосохранения)
 -- ----------------------------------------------------------------------------
 CREATE TABLE attempt_answers (
     id              BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
@@ -280,7 +243,7 @@ CREATE TABLE attempt_answers (
 ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_unicode_ci;
 
 -- ----------------------------------------------------------------------------
--- 11. Прогресс уроков (переход только вперёд — контролируется приложением)
+-- 10. Прогресс уроков (переход только вперёд — контролируется приложением)
 -- ----------------------------------------------------------------------------
 CREATE TABLE lesson_progress (
     id           BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
@@ -297,7 +260,7 @@ CREATE TABLE lesson_progress (
 ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_unicode_ci;
 
 -- ----------------------------------------------------------------------------
--- 12. Оценки (test_id всегда указывает на ПЕРВУЮ версию семейства теста)
+-- 11. Оценки (test_id всегда указывает на ПЕРВУЮ версию семейства теста)
 -- ----------------------------------------------------------------------------
 CREATE TABLE grades (
     id         BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
@@ -326,7 +289,7 @@ CREATE TABLE grades (
 ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_unicode_ci;
 
 -- ----------------------------------------------------------------------------
--- 13. Встречи
+-- 12. Встречи
 -- ----------------------------------------------------------------------------
 CREATE TABLE meetings (
     id               INT UNSIGNED NOT NULL AUTO_INCREMENT,
@@ -349,7 +312,7 @@ CREATE TABLE meetings (
 ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_unicode_ci;
 
 -- ----------------------------------------------------------------------------
--- 14. Уведомления (мини-окно, отдельной страницы нет)
+-- 13. Уведомления (мини-окно, отдельной страницы нет)
 -- ----------------------------------------------------------------------------
 CREATE TABLE notifications (
     id          BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
@@ -369,7 +332,7 @@ CREATE TABLE notifications (
 ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_unicode_ci;
 
 -- ----------------------------------------------------------------------------
--- 15. Настройки системы
+-- 14. Настройки системы
 -- ----------------------------------------------------------------------------
 CREATE TABLE settings (
     setting_key   VARCHAR(64)  NOT NULL,
@@ -379,7 +342,7 @@ CREATE TABLE settings (
 ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_unicode_ci;
 
 -- ----------------------------------------------------------------------------
--- 16. Неудачные попытки входа (лимит: 5 за 15 минут по email и по IP)
+-- 15. Неудачные попытки входа (лимит: 5 за 15 минут по email и по IP)
 -- ----------------------------------------------------------------------------
 CREATE TABLE login_attempts (
     id           BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
@@ -394,7 +357,7 @@ CREATE TABLE login_attempts (
 ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_unicode_ci;
 
 -- ----------------------------------------------------------------------------
--- 17. Попытки ввода кода класса (лимит: 10 неудач за час с одного IP)
+-- 16. Попытки ввода кода класса (лимит: 10 неудач за час с одного IP)
 -- ----------------------------------------------------------------------------
 CREATE TABLE registration_attempts (
     id           BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
@@ -408,7 +371,7 @@ CREATE TABLE registration_attempts (
 ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_unicode_ci;
 
 -- ----------------------------------------------------------------------------
--- 18. Журнал действий администратора (P2)
+-- 17. Журнал действий администратора (P2)
 -- ----------------------------------------------------------------------------
 CREATE TABLE audit_log (
     id          BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,

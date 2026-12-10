@@ -102,19 +102,14 @@ function fixtures_reset(): void
     cleanup('UPDATE grades SET value = 5 WHERE student_id = 4 AND test_id = 1');
     cleanup('UPDATE grades SET value = 4 WHERE student_id = 4 AND test_id = 2');
     cleanup('DELETE FROM users WHERE id > 53');
-    // версии тестов, созданные тестами (seed: id 1..8)
-    cleanup('DELETE FROM answer_options WHERE question_id IN (SELECT id FROM questions WHERE test_id > 8)');
-    cleanup('DELETE FROM questions WHERE test_id > 8');
-    cleanup('DELETE FROM test_assignments WHERE test_id > 8 OR id > 2');
-    cleanup('DELETE FROM tests WHERE id > 8');
+    // версии тестов, созданные тестами (seed: id 1..7)
+    cleanup('DELETE FROM answer_options WHERE question_id IN (SELECT id FROM questions WHERE test_id > 7)');
+    cleanup('DELETE FROM questions WHERE test_id > 7');
+    cleanup('DELETE FROM tests WHERE id > 7');
     cleanup('UPDATE tests SET is_current = 0, is_published = 0 WHERE id = 2');
     cleanup('UPDATE tests SET is_current = 1, is_published = 1 WHERE id = 3');
-    cleanup('UPDATE tests SET is_current = 1 WHERE id = 8');
     cleanup('UPDATE tests SET locked_at = DATE_SUB(NOW(), INTERVAL 6 DAY) WHERE id = 2');
-    cleanup('UPDATE tests SET locked_at = NULL WHERE id IN (1, 3, 4, 5, 6, 7, 8)');
-    // назначения контрольного теста — seed-окна
-    cleanup('UPDATE test_assignments SET scheduled_at = DATE_ADD(CURDATE(), INTERVAL 3 DAY) + INTERVAL 600 MINUTE, deadline_at = DATE_ADD(CURDATE(), INTERVAL 10 DAY) + INTERVAL 1439 MINUTE WHERE id = 1');
-    cleanup('UPDATE test_assignments SET scheduled_at = DATE_ADD(CURDATE(), INTERVAL 4 DAY) + INTERVAL 600 MINUTE, deadline_at = DATE_ADD(CURDATE(), INTERVAL 10 DAY) + INTERVAL 1439 MINUTE WHERE id = 2');
+    cleanup('UPDATE tests SET locked_at = NULL WHERE id IN (1, 3, 4, 5, 6, 7)');
     // уведомления seed: id 1..10
     cleanup('DELETE FROM notifications WHERE id > 10');
     // встречи seed: id 1..2
@@ -590,18 +585,16 @@ t('новая версия: копия вопросов, черновик, пу�
 });
 
 t('ленивая просрочка: expired без планировщика, баллы по сохранённым (правило 36)', function () {
-    // временный тест с лимитом 1 минута. Он kind=control по теме 1 — уникальность
-    // «один актуальный контрольный на тему» требует временно снять is_current с seed-теста 8.
-    cleanup('UPDATE tests SET is_current = 0 WHERE id = 8');
-    cleanup('INSERT INTO tests (id, topic_id, lesson_id, kind, version, is_current, title, created_by, is_published, time_limit_minutes, max_attempts, created_at)
-             VALUES (9999, 1, NULL, "control", 9, 1, "Тест-просрочка", 2, 1, 1, 1, NOW())');
+    // временный тест с лимитом 1 минута; у seed-теста урока 1 временно снимаем
+    // is_current — уникальный индекс uq_tests_current_lesson допускает один
+    // актуальный тест на урок.
+    cleanup('UPDATE tests SET is_current = 0 WHERE id = 1');
+    cleanup('INSERT INTO tests (id, topic_id, lesson_id, version, is_current, title, created_by, is_published, time_limit_minutes, max_attempts, created_at)
+             VALUES (9999, 1, 1, 99, 1, "Тест-просрочка", 2, 1, 1, 1, NOW())');
     cleanup('INSERT INTO questions (id, test_id, question_text, sort_order, created_at) VALUES (9991, 9999, "Проверочный вопрос?", 1, NOW())');
     cleanup('INSERT INTO answer_options (id, question_id, option_text, is_correct, sort_order) VALUES
              (9991, 9991, "Верно", 1, 1), (9992, 9991, "Неверно", 0, 2)');
-    cleanup('INSERT INTO test_assignments (id, test_id, class_id, scheduled_at, deadline_at, created_by, created_at)
-             VALUES (9999, 9999, 1, DATE_SUB(NOW(), INTERVAL 2 HOUR), DATE_ADD(NOW(), INTERVAL 1 HOUR), 2, NOW())');
 
-    // окно открыто: старт разрешён
     [$ok, $attempt] = attempt_start(9999, $GLOBALS['VOLKOVA']);
     assert_same(true, $ok);
     attempt_save_answer($attempt, 9991, 9991); // верный ответ сохранён
@@ -611,53 +604,16 @@ t('ленивая просрочка: expired без планировщика, �
     assert_same('expired', $attempt2['status'], 'ленивый перевод в expired при следующем обращении');
     assert_same(1, (int) $attempt2['score'], 'оценка по сохранённым ответам');
     // уведомления о просрочке нет (FR-NOTIF-15)
-    $n = db_val('SELECT COUNT(*) FROM notifications WHERE type = "control_test_completed"');
+    $n = db_val('SELECT COUNT(*) FROM notifications WHERE type = "test_completed" AND entity_id = 9999');
     assert_same(0, (int) $n, 'ленивый expired не создаёт уведомлений');
-    // повторный старт после expired запрещён (лимит 1 попытка на тему)
-    [$ok, $err] = attempt_start(9999, $GLOBALS['VOLKOVA']);
-    assert_not_same(true, $ok);
-    assert_contains($err, 'один раз');
 
-    // порядок удаления: сначала попытки и ответы, потом assignment (FK)
     cleanup('DELETE FROM attempt_answers WHERE attempt_id = ?', [$attempt['id']]);
     cleanup('DELETE FROM test_attempts WHERE test_id = 9999');
-    cleanup('DELETE FROM test_assignments WHERE id = 9999');
     cleanup('DELETE FROM answer_options WHERE question_id = 9991');
     cleanup('DELETE FROM questions WHERE test_id = 9999');
     cleanup('DELETE FROM tests WHERE id = 9999');
-    cleanup('UPDATE tests SET is_current = 1 WHERE id = 8');
-});
-
-t('контрольный тест: без назначения не стартует, окно и одна попытка (FR-TEST-20, 21, 28)', function () {
-    // назначение в seed: окно через 3 дня — старт раньше времени отклоняется
-    [$ok, $err] = attempt_start(8, $GLOBALS['VOLKOVA']);
-    assert_not_same(true, $ok, 'до scheduled_at старт запрещён');
-    assert_contains($err, 'откроется');
-
-    // открываем окно: назначение в прошлом, дедлайн в будущем
-    cleanup('UPDATE test_assignments SET scheduled_at = DATE_SUB(NOW(), INTERVAL 1 HOUR), deadline_at = DATE_ADD(NOW(), INTERVAL 1 HOUR) WHERE id = 1');
-    [$ok, $attempt] = attempt_start(8, $GLOBALS['VOLKOVA']);
-    assert_same(true, $ok);
-    assert_true($attempt['deadline_at'] !== null, 'дедлайн попытки установлен');
-    // завершение попытки
-    $attempt['finished_at'] = now();
-    $attempt['score'] = 0;
-    $attempt['max_score'] = 20;
-    $score = attempt_finish($attempt, 'finished');
-    assert_same(20, attempt_max_score($attempt), '20 вопросов в контрольном тесте');
-    // повторный старт запрещён: одна попытка на тему
-    [$ok, $err] = attempt_start(8, $GLOBALS['VOLKOVA']);
-    assert_not_same(true, $ok);
-    assert_contains($err, 'один раз');
-    // другая версия не даёт вторую попытку — правило 28 проверено через has_finished_attempt_on_topic
-    assert_same(true, has_finished_attempt_on_topic(1, $GLOBALS['VOLKOVA']));
-
-    // восстановление фикстуры
-    cleanup('DELETE FROM attempt_answers WHERE attempt_id = ?', [$attempt['id']]);
-    cleanup('DELETE FROM test_attempts WHERE id = ?', [$attempt['id']]);
-    cleanup('UPDATE test_assignments SET scheduled_at = DATE_ADD(CURDATE(), INTERVAL 3 DAY) + INTERVAL 600 MINUTE, deadline_at = DATE_ADD(CURDATE(), INTERVAL 10 DAY) + INTERVAL 1439 MINUTE WHERE id = 1');
-    cleanup('DELETE FROM notifications WHERE type = "control_test_completed"');
-    cleanup('DELETE FROM lesson_progress WHERE student_id = ? AND lesson_id = 5', [$GLOBALS['VOLKOVA']]);
+    cleanup('UPDATE tests SET is_current = 1 WHERE id = 1');
+    cleanup('DELETE FROM lesson_progress WHERE student_id = ? AND lesson_id = 1', [$GLOBALS['VOLKOVA']]);
 });
 
 t('прогресс урока не откатывается и создаётся явным действием (FR-LESSON-8, правило 30)', function () {
@@ -1062,7 +1018,7 @@ t('тестовые пользователи и попытки удалены, s
     cleanup('UPDATE lesson_progress SET status = "in_progress", completed_at = NULL WHERE student_id = 4 AND lesson_id = 3');
     // уведомления, порождённые тестами (seed-уведомления имеют id 1..10)
     cleanup('DELETE FROM notifications WHERE id > 10');
-    // контрольные таблицы лимитов — пустые после очисток выше
+    // таблицы лимитов — пустые после очисток выше
     cleanup('DELETE FROM login_attempts WHERE email LIKE "%test.opora.local%"');
     cleanup('DELETE FROM registration_attempts WHERE ip_address LIKE "198.51.100.%" OR ip_address LIKE "203.0.113.%"');
     // оценка за тему из интеграционного теста удалена в самом тесте — проверим
